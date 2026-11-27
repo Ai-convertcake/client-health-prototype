@@ -19,11 +19,11 @@ const METRIC_LABELS: Record<MetricKey, string> = {
 };
 
 const AUDIENCE_TYPE_COLORS: Record<string, { fg: string; bg: string; bar: string; label: string }> = {
-  broad: { fg: '#286343', bg: '#E6F1EA', bar: '#2F8A57', label: 'Broad' },
-  interest: { fg: '#1D48F3', bg: '#EFF3FE', bar: '#1D48F3', label: 'Interest' },
-  lookalike: { fg: '#A15C00', bg: '#FFF3DC', bar: '#F29D12', label: 'Lookalike' },
-  retargeting: { fg: '#B00000', bg: '#FDECEC', bar: '#CC0000', label: 'Retargeting' },
-  mixed: { fg: '#454b46', bg: '#f2f3ef', bar: '#626963', label: 'Mixed' },
+  broad: { fg: '#1D7A4E', bg: '#EEF9F3', bar: '#22A565', label: 'Broad' },
+  interest: { fg: '#1677E5', bg: '#EEF5FE', bar: '#1677E5', label: 'Interest' },
+  lookalike: { fg: '#B86214', bg: '#FEF6EC', bar: '#F2994A', label: 'Lookalike' },
+  retargeting: { fg: '#C83A40', bg: '#FDF2F2', bar: '#EB6367', label: 'Retargeting' },
+  mixed: { fg: '#4B5563', bg: '#F3F4F6', bar: '#6B7280', label: 'Mixed' },
 };
 
 const AGE_ORDER = ['13-17', '18-24', '25-34', '35-44', '45-54', '55-64', '65+', 'Unknown'];
@@ -265,11 +265,11 @@ export const AudiencesProvincesPanel: React.FC<AudiencesProvincesPanelProps> = (
       <section className="cc-hero-card" style={{ display: 'grid', gap: 18 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: 18, fontWeight: 650, letterSpacing: '-0.3px' }}>
-              Audience Demographics (Age × Gender)
+            <h3 style={{ margin: 0, fontSize: 17, fontWeight: 700, letterSpacing: '-0.01em' }}>
+              กลุ่มเป้าหมายตามอายุและเพศ (Age × Gender)
             </h3>
             <div style={{ fontSize: 12.5, color: INK.muted, marginTop: 2 }}>
-              Last {days} days · {METRIC_LABELS[metric]} · Source: <code className="cc-mono">audience_daily</code>
+              ย้อนหลัง {days} วัน · {METRIC_LABELS[metric]}
             </div>
           </div>
           <strong style={{ fontSize: 16, fontWeight: 650 }}>
@@ -390,11 +390,11 @@ export const AudiencesProvincesPanel: React.FC<AudiencesProvincesPanelProps> = (
       <section className="cc-hero-card" style={{ display: 'grid', gap: 18 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: 18, fontWeight: 650, letterSpacing: '-0.3px' }}>
-              Provinces & Regions ({provinces.list.length})
+            <h3 style={{ margin: 0, fontSize: 17, fontWeight: 700, letterSpacing: '-0.01em' }}>
+              ผลลัพธ์แยกตามจังหวัด ({provinces.list.length} พื้นที่)
             </h3>
             <div style={{ fontSize: 12.5, color: INK.muted, marginTop: 2 }}>
-              Last {days} days · Source: <code className="cc-mono">region_daily</code>
+              ย้อนหลัง {days} วัน · สัดส่วนกรุงเทพฯ vs ต่างจังหวัด
             </div>
           </div>
           {provinces.list.length > 0 && (
@@ -518,12 +518,11 @@ export const AudiencesProvincesPanel: React.FC<AudiencesProvincesPanelProps> = (
       <section className="cc-hero-card" style={{ display: 'grid', gap: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: 18, fontWeight: 650, letterSpacing: '-0.3px' }}>
-              Ad Set Audience Targeting Mix
+            <h3 style={{ margin: 0, fontSize: 17, fontWeight: 700, letterSpacing: '-0.01em' }}>
+              สัดส่วนกลุ่มเป้าหมาย Ad Set (Targeting Mix)
             </h3>
             <div style={{ fontSize: 12.5, color: INK.muted, marginTop: 2 }}>
-              Meta targeting classification (Broad, Interest, Lookalike, Retargeting) · Source:{' '}
-              <code className="cc-mono">adset_audience</code>
+              จำแนกกลุ่ม Broad, Interest, Lookalike และ Retargeting บน Meta Ads
             </div>
           </div>
           {adsetSummary.rows.length > 0 && (

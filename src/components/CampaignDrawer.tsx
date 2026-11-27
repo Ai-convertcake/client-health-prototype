@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { ChevronDown, ChevronRight, Search, X } from 'lucide-react';
 import { BRAND, getPlatformMeta, INK, SURFACE } from '../config/theme';
 import type { AdHierarchyRow, CampaignRow } from '../types';
 import { fmtNum, fmtThb } from '../utils/format';
@@ -87,7 +88,7 @@ export const CampaignDrawer: React.FC<CampaignDrawerProps> = ({
         const sets: TreeSet[] = [];
         for (const [sname, ads] of setMap.entries()) {
           ads.sort((a, b) => b.spend - a.spend);
-          const s: TreeSet = {
+          sets.push({
             name: sname,
             spend: ads.reduce((a, x) => a + x.spend, 0),
             impressions: ads.reduce((a, x) => a + x.impressions, 0),
@@ -96,8 +97,7 @@ export const CampaignDrawer: React.FC<CampaignDrawerProps> = ({
             revenue: ads.reduce((a, x) => a + x.revenue, 0),
             active: ads.some((x) => x.active),
             ads,
-          };
-          sets.push(s);
+          });
         }
         sets.sort((a, b) => b.spend - a.spend);
         out.push({
@@ -115,7 +115,6 @@ export const CampaignDrawer: React.FC<CampaignDrawerProps> = ({
       return out;
     }
 
-    // Fallback to campaign-level ad_daily/marketplace_daily when ad_daily_ad is unavailable
     return campaigns
       .filter((c) => c.platform.toLowerCase() === platLc)
       .map((c) => ({
@@ -165,8 +164,7 @@ export const CampaignDrawer: React.FC<CampaignDrawerProps> = ({
   }, [tree]);
 
   const hasDeepTree = totals.nAds > 0;
-  const allExpanded =
-    hasDeepTree && filtered.every((c) => expanded[`c:${c.name}`]);
+  const allExpanded = hasDeepTree && filtered.every((c) => expanded[`c:${c.name}`]);
 
   const toggleAll = () => {
     if (allExpanded) {
@@ -197,7 +195,8 @@ export const CampaignDrawer: React.FC<CampaignDrawerProps> = ({
         style={{
           position: 'fixed',
           inset: 0,
-          background: 'rgba(32, 37, 34, 0.28)',
+          background: 'rgba(17, 24, 39, 0.3)',
+          backdropFilter: 'blur(2px)',
           zIndex: 40,
         }}
       />
@@ -208,141 +207,148 @@ export const CampaignDrawer: React.FC<CampaignDrawerProps> = ({
           right: 0,
           bottom: 0,
           width: 'min(740px, 100%)',
-          background: '#fff',
+          background: '#FFFFFF',
           zIndex: 41,
-          boxShadow: '-12px 0 32px rgba(32, 37, 34, 0.14)',
+          boxShadow: '-16px 0 40px rgba(15, 23, 42, 0.14)',
           display: 'flex',
           flexDirection: 'column',
         }}
       >
         <header
           style={{
-            padding: '22px 24px 16px',
-            borderBottom: `1px solid ${SURFACE.border}`,
+            padding: '22px 26px 18px',
+            borderBottom: `1px solid ${SURFACE.divider}`,
             display: 'grid',
-            gap: 14,
+            gap: 16,
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
             <div style={{ minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span style={{ width: 12, height: 12, borderRadius: '50%', background: pm.color }} />
-                <h3 style={{ margin: 0, fontSize: 20, fontWeight: 650, letterSpacing: '-0.4px' }}>
+                <span style={{ width: 10, height: 10, borderRadius: '50%', background: pm.color }} />
+                <h3 style={{ margin: 0, fontSize: 20, fontWeight: 700, letterSpacing: '-0.02em' }}>
                   {pm.label}
                 </h3>
               </div>
-              <div style={{ fontSize: 13, color: INK.muted, marginTop: 2 }}>
-                {clientName} · Last 30 days · {hasDeepTree ? 'Ad-level sync active (ad_daily_ad)' : 'Campaign-level sync (ad_daily)'}
+              <div style={{ fontSize: 13, color: INK.muted, marginTop: 3 }}>
+                {clientName} · ย้อนหลัง 30 วัน · {tree.length} แคมเปญ
+                {hasDeepTree ? ` · ${totals.nSets} ${pm.level2} · ${totals.nAds} ชิ้นงาน` : ''}
               </div>
             </div>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close drawer"
+              aria-label="ปิดหน้าต่าง"
               style={{
-                width: 36,
-                height: 36,
+                width: 34,
+                height: 34,
                 flex: 'none',
-                border: `1px solid ${SURFACE.border}`,
-                background: '#fff',
+                border: 0,
+                background: SURFACE.subtleBg,
                 borderRadius: 10,
                 cursor: 'pointer',
-                fontSize: 18,
-                lineHeight: 1,
                 color: INK.secondary,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
             >
-              ×
+              <X size={17} strokeWidth={2} />
             </button>
-          </div>
-
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: 12,
-              fontSize: 12,
-              background: SURFACE.trackBg,
-              borderRadius: 8,
-              padding: '8px 12px',
-            }}
-          >
-            <span style={{ color: hasDeepTree ? '#286343' : INK.muted, fontWeight: 500 }}>
-              {tree.length} campaigns
-              {hasDeepTree ? ` · ${totals.nSets} ${pm.level2.toLowerCase()}s · ${totals.nAds} ads` : ' · campaign grain only'}
-            </span>
-            {hasDeepTree && (
-              <button
-                type="button"
-                onClick={toggleAll}
-                style={{ border: 0, background: 'none', color: BRAND.primary, cursor: 'pointer', fontSize: 12, padding: 0 }}
-              >
-                {allExpanded ? 'Collapse all' : 'Expand all'}
-              </button>
-            )}
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder={`Search campaigns, ${pm.level2.toLowerCase()}s, ads…`}
-              className="cc-input"
-              style={{ flex: '1 1 240px' }}
-            />
-            <button
-              type="button"
-              onClick={() => setActiveOnly((v) => !v)}
-              style={{
-                border: 0,
-                background: 'none',
-                padding: 0,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                fontSize: 13,
-                color: INK.secondary,
-              }}
-            >
-              <span
+            <div style={{ position: 'relative', flex: '1 1 240px' }}>
+              <Search
+                size={14}
+                strokeWidth={1.8}
                 style={{
-                  width: 32,
-                  height: 18,
-                  borderRadius: 9,
-                  background: activeOnly ? BRAND.primary : '#cfd3ce',
-                  padding: 2,
-                  display: 'flex',
-                  justifyContent: activeOnly ? 'flex-end' : 'flex-start',
+                  position: 'absolute',
+                  left: 11,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  color: INK.subtle,
+                  pointerEvents: 'none',
+                }}
+              />
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder={`ค้นหา Campaign, ${pm.level2}, หรือชื่อ Ad…`}
+                className="cc-input"
+                style={{ width: '100%', paddingLeft: 32 }}
+              />
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+              <button
+                type="button"
+                onClick={() => setActiveOnly((v) => !v)}
+                style={{
+                  border: 0,
+                  background: 'none',
+                  padding: 0,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  fontSize: 12.5,
+                  color: INK.secondary,
                 }}
               >
-                <span style={{ width: 14, height: 14, borderRadius: '50%', background: '#fff' }} />
-              </span>
-              Active last 3d
-            </button>
+                <span
+                  style={{
+                    width: 32,
+                    height: 18,
+                    borderRadius: 9,
+                    background: activeOnly ? BRAND.primary : '#D1D5DB',
+                    padding: 2,
+                    display: 'flex',
+                    justifyContent: activeOnly ? 'flex-end' : 'flex-start',
+                    transition: 'background-color 150ms ease-out',
+                  }}
+                >
+                  <span style={{ width: 14, height: 14, borderRadius: '50%', background: '#FFFFFF' }} />
+                </span>
+                เฉพาะที่รันอยู่ (3 วัน)
+              </button>
+
+              {hasDeepTree && (
+                <button
+                  type="button"
+                  onClick={toggleAll}
+                  style={{
+                    border: 0,
+                    background: 'none',
+                    color: BRAND.primary,
+                    cursor: 'pointer',
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    padding: 0,
+                  }}
+                >
+                  {allExpanded ? 'พับทั้งหมด' : 'ขยายทั้งหมด'}
+                </button>
+              )}
+            </div>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 12 }}>
             <div>
-              <div style={{ fontSize: 12, color: INK.muted }}>Spend (30D)</div>
-              <div style={{ fontSize: 19, fontWeight: 650, letterSpacing: '-0.4px' }}>{fmtThb(totals.spend)}</div>
+              <div style={{ fontSize: 12, color: INK.muted }}>งบ 30 วัน</div>
+              <div style={{ fontSize: 18, fontWeight: 700 }}>{fmtThb(totals.spend)}</div>
             </div>
             <div>
-              <div style={{ fontSize: 12, color: INK.muted }}>Results</div>
-              <div style={{ fontSize: 19, fontWeight: 650, letterSpacing: '-0.4px' }}>{fmtNum(Math.round(totals.res))}</div>
+              <div style={{ fontSize: 12, color: INK.muted }}>ผลลัพธ์</div>
+              <div style={{ fontSize: 18, fontWeight: 700 }}>{fmtNum(Math.round(totals.res))}</div>
             </div>
             <div>
-              <div style={{ fontSize: 12, color: INK.muted }}>{totals.rev > 0 ? 'ROAS' : 'Cost / result'}</div>
-              <div style={{ fontSize: 19, fontWeight: 650, letterSpacing: '-0.4px' }}>
-                {fmtEff(totals.spend, totals.res, totals.rev)}
-              </div>
+              <div style={{ fontSize: 12, color: INK.muted }}>{totals.rev > 0 ? 'ROAS' : 'Cost / Result'}</div>
+              <div style={{ fontSize: 18, fontWeight: 700 }}>{fmtEff(totals.spend, totals.res, totals.rev)}</div>
             </div>
             <div>
               <div style={{ fontSize: 12, color: INK.muted }}>CTR</div>
-              <div style={{ fontSize: 19, fontWeight: 650, letterSpacing: '-0.4px' }}>
-                {fmtCtr(totals.clk, totals.imp)}
-              </div>
+              <div style={{ fontSize: 18, fontWeight: 700 }}>{fmtCtr(totals.clk, totals.imp)}</div>
             </div>
           </div>
         </header>
@@ -353,20 +359,21 @@ export const CampaignDrawer: React.FC<CampaignDrawerProps> = ({
               style={{
                 position: 'sticky',
                 top: 0,
-                background: '#fff',
+                background: '#FFFFFF',
                 zIndex: 1,
                 display: 'grid',
                 gridTemplateColumns: 'minmax(220px, 2.2fr) repeat(4, minmax(72px, 1fr))',
                 gap: 12,
-                padding: '10px 24px',
+                padding: '10px 26px',
                 fontSize: 12,
-                color: INK.muted,
-                borderBottom: `1px solid ${SURFACE.border}`,
+                fontWeight: 500,
+                color: INK.subtle,
+                borderBottom: `1px solid ${SURFACE.divider}`,
               }}
             >
-              <span>Campaign › {pm.level2} › Ad</span>
-              <span style={{ textAlign: 'right' }}>Spend</span>
-              <span style={{ textAlign: 'right' }}>Results</span>
+              <span>Campaign / {pm.level2} / Ad</span>
+              <span style={{ textAlign: 'right' }}>งบ</span>
+              <span style={{ textAlign: 'right' }}>ผลลัพธ์</span>
               <span style={{ textAlign: 'right' }}>{totals.rev > 0 ? 'ROAS' : 'Cost/Res'}</span>
               <span style={{ textAlign: 'right' }}>CTR</span>
             </div>
@@ -385,17 +392,19 @@ export const CampaignDrawer: React.FC<CampaignDrawerProps> = ({
                       display: 'grid',
                       gridTemplateColumns: 'minmax(220px, 2.2fr) repeat(4, minmax(72px, 1fr))',
                       gap: 12,
-                      padding: '11px 24px',
+                      padding: '12px 26px',
                       borderBottom: `1px solid ${SURFACE.divider}`,
                       alignItems: 'center',
                       cursor: c.sets.length > 0 ? 'pointer' : 'default',
-                      background: '#fff',
-                      fontSize: 14,
+                      background: '#FFFFFF',
+                      fontSize: 13.5,
                     }}
                   >
                     <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                      <span style={{ width: 14, flex: 'none', color: INK.primary, textAlign: 'center' }}>
-                        {c.sets.length > 0 ? (cOpen ? '⌄' : '›') : ''}
+                      <span style={{ width: 16, flex: 'none', color: INK.muted, display: 'inline-flex', justifyContent: 'center' }}>
+                        {c.sets.length > 0 ? (
+                          cOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />
+                        ) : null}
                       </span>
                       <span
                         style={{
@@ -403,14 +412,14 @@ export const CampaignDrawer: React.FC<CampaignDrawerProps> = ({
                           height: 7,
                           flex: 'none',
                           borderRadius: '50%',
-                          background: c.active ? '#2F8A57' : '#b8beb7',
+                          background: c.active ? '#22A565' : '#C2C8D0',
                         }}
                       />
                       <span style={{ minWidth: 0 }}>
                         <span
                           style={{
                             display: 'block',
-                            fontWeight: 600,
+                            fontWeight: 650,
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap',
@@ -419,14 +428,14 @@ export const CampaignDrawer: React.FC<CampaignDrawerProps> = ({
                         >
                           {c.name}
                         </span>
-                        <span style={{ display: 'block', fontSize: 11, color: INK.subtle }}>
-                          Campaign · {c.active ? 'Active' : 'Paused / Idle'}
+                        <span style={{ display: 'block', fontSize: 11.5, color: INK.subtle }}>
+                          Campaign · {c.active ? 'รันอยู่' : 'หยุดพัก'}
                         </span>
                       </span>
                     </span>
-                    <span style={{ textAlign: 'right', fontWeight: 600 }}>{fmtThb(c.spend)}</span>
+                    <span style={{ textAlign: 'right', fontWeight: 650 }}>{fmtThb(c.spend)}</span>
                     <span style={{ textAlign: 'right' }}>{fmtNum(Math.round(c.results))}</span>
-                    <span style={{ textAlign: 'right', fontWeight: 600 }}>{fmtEff(c.spend, c.results, c.revenue)}</span>
+                    <span style={{ textAlign: 'right', fontWeight: 650 }}>{fmtEff(c.spend, c.results, c.revenue)}</span>
                     <span style={{ textAlign: 'right', color: INK.secondary }}>{fmtCtr(c.clicks, c.impressions)}</span>
                   </div>
 
@@ -444,17 +453,17 @@ export const CampaignDrawer: React.FC<CampaignDrawerProps> = ({
                               display: 'grid',
                               gridTemplateColumns: 'minmax(220px, 2.2fr) repeat(4, minmax(72px, 1fr))',
                               gap: 12,
-                              padding: '10px 24px',
+                              padding: '10px 26px',
                               borderBottom: `1px solid ${SURFACE.divider}`,
                               alignItems: 'center',
                               cursor: 'pointer',
-                              background: SURFACE.nestedBg,
-                              fontSize: 13.5,
+                              background: SURFACE.subtleBg,
+                              fontSize: 13,
                             }}
                           >
                             <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, paddingLeft: 20 }}>
-                              <span style={{ width: 14, flex: 'none', color: INK.primary, textAlign: 'center' }}>
-                                {sOpen ? '⌄' : '›'}
+                              <span style={{ width: 16, flex: 'none', color: INK.muted, display: 'inline-flex', justifyContent: 'center' }}>
+                                {sOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                               </span>
                               <span
                                 style={{
@@ -462,7 +471,7 @@ export const CampaignDrawer: React.FC<CampaignDrawerProps> = ({
                                   height: 6,
                                   flex: 'none',
                                   borderRadius: '50%',
-                                  background: s.active ? '#2F8A57' : '#b8beb7',
+                                  background: s.active ? '#22A565' : '#C2C8D0',
                                 }}
                               />
                               <span style={{ minWidth: 0 }}>
@@ -497,21 +506,21 @@ export const CampaignDrawer: React.FC<CampaignDrawerProps> = ({
                                   display: 'grid',
                                   gridTemplateColumns: 'minmax(220px, 2.2fr) repeat(4, minmax(72px, 1fr))',
                                   gap: 12,
-                                  padding: '9px 24px',
+                                  padding: '9px 26px',
                                   borderBottom: `1px solid ${SURFACE.divider}`,
                                   alignItems: 'center',
                                   background: SURFACE.pageBg,
-                                  fontSize: 13,
+                                  fontSize: 12.5,
                                 }}
                               >
                                 <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, paddingLeft: 42 }}>
                                   <span
                                     style={{
-                                      width: 6,
-                                      height: 6,
+                                      width: 5,
+                                      height: 5,
                                       flex: 'none',
                                       borderRadius: '50%',
-                                      background: a.active ? '#2F8A57' : '#b8beb7',
+                                      background: a.active ? '#22A565' : '#C2C8D0',
                                     }}
                                   />
                                   <span style={{ minWidth: 0 }}>
@@ -527,7 +536,7 @@ export const CampaignDrawer: React.FC<CampaignDrawerProps> = ({
                                       {a.name}
                                     </span>
                                     <span style={{ display: 'block', fontSize: 11, color: INK.subtle }}>
-                                      Ad · {a.active ? 'Active' : 'Paused / Idle'}
+                                      Ad · {a.active ? 'รันอยู่' : 'หยุดพัก'}
                                     </span>
                                   </span>
                                 </span>
@@ -545,23 +554,12 @@ export const CampaignDrawer: React.FC<CampaignDrawerProps> = ({
             })}
 
             {filtered.length === 0 && (
-              <p style={{ margin: 0, padding: '20px 24px', color: INK.muted, fontSize: 13 }}>
-                No campaigns match your current filter.
+              <p style={{ margin: 0, padding: '24px 26px', color: INK.muted, fontSize: 13 }}>
+                ไม่พบแคมเปญที่ตรงกับคำค้นหา
               </p>
             )}
           </div>
         </div>
-
-        <footer
-          style={{
-            padding: '12px 24px',
-            borderTop: `1px solid ${SURFACE.border}`,
-            fontSize: 12,
-            color: INK.muted,
-          }}
-        >
-          Source: {hasDeepTree ? 'company_brain.public.ad_daily_ad' : 'company_brain.public.ad_daily / marketplace_daily'} · Rates calculated as ratio of sums (never averaged daily ratios).
-        </footer>
       </aside>
     </>
   );

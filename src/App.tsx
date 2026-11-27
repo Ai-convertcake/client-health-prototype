@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Toaster } from 'sonner';
 import { api } from './api';
+import { CommandPalette } from './components/CommandPalette';
 import { Header, type NavTab } from './components/Header';
 import { INK, SURFACE } from './config/theme';
 import type {
@@ -11,23 +13,30 @@ import type {
   OverviewResponse,
 } from './types';
 import { fmtShortDate } from './utils/format';
-import { AlertsView } from './views/AlertsView';
+import { CasesView, type CasesSubTab } from './views/CasesView';
 import { ClientDetailView } from './views/ClientDetailView';
 import { ClientsView } from './views/ClientsView';
-import { ComplaintsView } from './views/ComplaintsView';
 import { DataDirectoryView } from './views/DataDirectoryView';
 import { OverviewView } from './views/OverviewView';
 
 export const App: React.FC = () => {
   const [tab, setTab] = useState<NavTab>('overview');
   const [selectedClient, setSelectedClient] = useState<string | null>(null);
+  const [commandOpen, setCommandOpen] = useState(false);
+
+  // Filters
   const [searchQuery, setSearchQuery] = useState('');
   const [riskFilter, setRiskFilter] = useState<'all' | 'red' | 'yellow' | 'green'>('all');
   const [pmFilter, setPmFilter] = useState('all');
+
+  // Cases subtab & alert filters
+  const [casesSubTab, setCasesSubTab] = useState<CasesSubTab>('complaints');
   const [alertStatusTab, setAlertStatusTab] = useState<'active' | 'open' | 'snoozed' | 'resolved'>('active');
   const [alertCatFilter, setAlertCatFilter] = useState('all');
+
   const [actor, setActor] = useState(() => localStorage.getItem('cc_actor') || 'CEO');
 
+  // Data caches
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
   const [clients, setClients] = useState<ClientListItem[] | null>(null);
   const [clientDetail, setClientDetail] = useState<ClientDetailResponse | null>(null);
@@ -69,16 +78,16 @@ export const App: React.FC = () => {
     setCoverage(cov);
   }, []);
 
-  // Initial load for Overview (also powers header badge count)
+  // Preload Overview + Clients so ⌘K search and MoM spend comparison work immediately
   useEffect(() => {
     setLoading(true);
     setError(null);
-    loadOverview()
+    Promise.all([loadOverview(), loadClients()])
       .catch((e) => setError(String(e.message || e)))
       .finally(() => setLoading(false));
-  }, [loadOverview]);
+  }, [loadOverview, loadClients]);
 
-  // Load tab data on demand
+  // Load tab-specific data on demand
   useEffect(() => {
     setError(null);
     if (selectedClient) {
@@ -88,23 +97,15 @@ export const App: React.FC = () => {
         .finally(() => setLoading(false));
       return;
     }
-    if (tab === 'clients' && !clients) {
-      setLoading(true);
-      loadClients()
-        .catch((e) => setError(String(e.message || e)))
-        .finally(() => setLoading(false));
-    } else if (tab === 'alerts') {
-      setLoading(true);
-      loadAlerts(alertStatusTab)
-        .catch((e) => setError(String(e.message || e)))
-        .finally(() => setLoading(false));
+    if (tab === 'cases') {
+      loadAlerts(alertStatusTab).catch((e) => setError(String(e.message || e)));
     } else if (tab === 'directory' && !directory) {
       setLoading(true);
       loadDirectory()
         .catch((e) => setError(String(e.message || e)))
         .finally(() => setLoading(false));
     }
-  }, [tab, selectedClient, alertStatusTab, clients, directory, loadClients, loadAlerts, loadClientDetail, loadDirectory]);
+  }, [tab, selectedClient, alertStatusTab, directory, loadAlerts, loadClientDetail, loadDirectory]);
 
   const openClient = (clientName: string) => {
     setSelectedClient(clientName);
@@ -119,88 +120,54 @@ export const App: React.FC = () => {
     window.scrollTo(0, 0);
   };
 
-  const handleGlobalSearch = (q: string) => {
-    setSearchQuery(q);
-    if (q.trim() && (tab !== 'clients' || selectedClient)) {
-      setSelectedClient(null);
-      setTab('clients');
-    }
-  };
-
   const refreshAfterMutation = () => {
     loadOverview().catch(() => {});
+    loadClients().catch(() => {});
     if (selectedClient) loadClientDetail(selectedClient).catch(() => {});
-    if (tab === 'alerts') loadAlerts(alertStatusTab).catch(() => {});
-    if (clients) loadClients().catch(() => {});
+    if (tab === 'cases') loadAlerts(alertStatusTab).catch(() => {});
   };
-
-  const pageTitle = selectedClient
-    ? null
-    : tab === 'overview'
-      ? 'Executive'
-      : tab === 'clients'
-        ? 'Clients'
-        : tab === 'complaints'
-          ? 'Complaints & Team Actions'
-          : tab === 'alerts'
-            ? 'Alerts'
-            : 'Data Directory';
 
   return (
     <div className="cc-shell">
+      <Toaster position="bottom-right" richColors closeButton />
+
       <Header
         activeTab={tab}
         onSelectTab={selectTab}
         unackedAlerts={overview?.total_unacked_alerts ?? 0}
-        searchQuery={searchQuery}
-        onSearchChange={handleGlobalSearch}
+        onOpenCommand={() => setCommandOpen(true)}
         actor={actor}
         onActorChange={handleActorChange}
       />
 
-      <main className="cc-main">
-        {pageTitle && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'flex-end',
-              justifyContent: 'space-between',
-              gap: 16,
-              flexWrap: 'wrap',
-              marginBottom: 20,
-            }}
-          >
-            <h1 style={{ margin: 0, fontSize: 26, letterSpacing: '-0.8px', fontWeight: 620, lineHeight: 1.2 }}>
-              {pageTitle}
-            </h1>
-            <span style={{ color: INK.muted, fontSize: 13 }}>
-              {overview?.as_of_date
-                ? `Data as of ${fmtShortDate(overview.as_of_date)} · Demo Mockup Data (UX Sandbox)`
-                : 'Loading demo data…'}
-            </span>
-          </div>
-        )}
+      <CommandPalette
+        open={commandOpen}
+        onOpenChange={setCommandOpen}
+        clients={clients ?? []}
+        onOpenClient={openClient}
+        onSelectTab={selectTab}
+      />
 
+      <main className="cc-main">
         {error && (
           <div
             style={{
-              marginBottom: 18,
-              padding: '12px 16px',
-              borderRadius: 10,
-              background: '#FDECEC',
-              border: '1px solid #f3d6d6',
-              color: '#B00000',
+              marginBottom: 20,
+              padding: '14px 18px',
+              borderRadius: 12,
+              background: '#FDF2F2',
+              color: '#C83A40',
               fontSize: 13.5,
             }}
           >
-            <strong>Error:</strong> {error}
+            <strong>เกิดข้อผิดพลาด:</strong> {error}
           </div>
         )}
 
         {loading && !selectedClient && !overview && (
-          <div style={{ display: 'grid', gap: 16 }}>
-            <div className="cc-skeleton" style={{ height: 100 }} />
-            <div className="cc-skeleton" style={{ height: 260 }} />
+          <div style={{ display: 'grid', gap: 20 }}>
+            <div className="cc-skeleton" style={{ height: 320 }} />
+            <div className="cc-skeleton" style={{ height: 280 }} />
           </div>
         )}
 
@@ -216,15 +183,16 @@ export const App: React.FC = () => {
               onRefresh={refreshAfterMutation}
             />
           ) : (
-            <div style={{ display: 'grid', gap: 16, maxWidth: 1120 }}>
-              <div className="cc-skeleton" style={{ height: 56 }} />
-              <div className="cc-skeleton" style={{ height: 340 }} />
-              <div className="cc-skeleton" style={{ height: 300 }} />
+            <div style={{ display: 'grid', gap: 18 }}>
+              <div className="cc-skeleton" style={{ height: 64 }} />
+              <div className="cc-skeleton" style={{ height: 360 }} />
+              <div className="cc-skeleton" style={{ height: 320 }} />
             </div>
           )
         ) : tab === 'overview' && overview ? (
           <OverviewView
             data={overview}
+            clients={clients}
             onOpenClient={openClient}
             onFilterByPm={(pm) => {
               setPmFilter(pm);
@@ -238,12 +206,12 @@ export const App: React.FC = () => {
               setTab('clients');
               window.scrollTo(0, 0);
             }}
-            onGoAlerts={(cat) => {
-              setAlertCatFilter(cat || 'all');
-              setTab('alerts');
+            onGoCases={(sub, cat) => {
+              setCasesSubTab(sub ?? 'complaints');
+              if (cat) setAlertCatFilter(cat);
+              setTab('cases');
               window.scrollTo(0, 0);
             }}
-            onGoDirectory={() => selectTab('directory')}
           />
         ) : tab === 'clients' ? (
           clients ? (
@@ -254,50 +222,48 @@ export const App: React.FC = () => {
               pmFilter={pmFilter}
               onPmFilterChange={setPmFilter}
               searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
               onOpenClient={openClient}
             />
           ) : (
-            <div style={{ display: 'grid', gap: 12 }}>
-              <div className="cc-skeleton" style={{ height: 42 }} />
+            <div style={{ display: 'grid', gap: 14 }}>
+              <div className="cc-skeleton" style={{ height: 48 }} />
               <div className="cc-skeleton" style={{ height: 420 }} />
             </div>
           )
-        ) : tab === 'complaints' ? (
-          <ComplaintsView onOpenClient={openClient} />
-        ) : tab === 'alerts' ? (
-          alerts ? (
-            <AlertsView
-              alerts={alerts}
-              statusTab={alertStatusTab}
-              onStatusTabChange={setAlertStatusTab}
-              categoryFilter={alertCatFilter}
-              onCategoryFilterChange={setAlertCatFilter}
-              actor={actor}
-              onOpenClient={openClient}
-              onRefresh={refreshAfterMutation}
-            />
-          ) : (
-            <div className="cc-skeleton" style={{ height: 380 }} />
-          )
+        ) : tab === 'cases' ? (
+          <CasesView
+            initialSubTab={casesSubTab}
+            alerts={alerts}
+            alertStatusTab={alertStatusTab}
+            onAlertStatusTabChange={setAlertStatusTab}
+            alertCategoryFilter={alertCatFilter}
+            onAlertCategoryFilterChange={setAlertCatFilter}
+            actor={actor}
+            onOpenClient={openClient}
+            onRefresh={refreshAfterMutation}
+          />
         ) : tab === 'directory' ? (
           <DataDirectoryView directory={directory} coverage={coverage} />
         ) : null}
 
         <footer
           style={{
-            marginTop: 48,
-            paddingTop: 18,
+            marginTop: 56,
+            paddingTop: 20,
             borderTop: `1px solid ${SURFACE.divider}`,
             display: 'flex',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
             gap: 10,
             fontSize: 12,
-            color: INK.muted,
+            color: INK.subtle,
           }}
         >
-          <span>Convert Cake OS · Client Health (UX/UI Sandbox)</span>
-          <span>100% Synthetic Mock Data · Edit src/config/theme.ts, src/components/, or src/views/</span>
+          <span>Convert Cake · Client Health</span>
+          <span>
+            {overview?.as_of_date ? `อัปเดตล่าสุด ${fmtShortDate(overview.as_of_date)}` : 'กำลังเชื่อมต่อข้อมูล…'}
+          </span>
         </footer>
       </main>
     </div>

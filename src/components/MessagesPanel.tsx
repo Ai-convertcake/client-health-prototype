@@ -172,8 +172,7 @@ export const MessagesPanel: React.FC<MessagesPanelProps> = ({ clientName }) => {
           ))}
         </div>
         <span style={{ fontSize: 12.5, color: INK.muted }}>
-          Sources: <code className="cc-mono">ad_daily</code> · <code className="cc-mono">lead_crm_daily</code> ·{' '}
-          <code className="cc-mono">form_submit_daily</code> · <code className="cc-mono">line_activity_daily</code> (PII-free)
+          รวมข้อมูลแชทโฆษณา, LeadCRM, ฟอร์ม และกลุ่ม LINE (ไม่เก็บข้อมูลส่วนบุคคล)
         </span>
       </div>
 

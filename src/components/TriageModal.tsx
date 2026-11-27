@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
+import { X } from 'lucide-react';
 import { getAlertRule } from '../config/alertRules';
 import { INK, SURFACE } from '../config/theme';
 import type { AlertRow } from '../types';
-import { AlertCodeBadge } from './StatusPill';
+import { AlertHumanBadge } from './StatusPill';
 
 export type TriageAction = 'ack' | 'snooze' | 'resolve';
 
@@ -15,15 +16,15 @@ interface TriageModalProps {
 }
 
 const ACTION_TITLE: Record<TriageAction, string> = {
-  ack: 'Acknowledge alert',
-  snooze: 'Snooze alert',
-  resolve: 'Resolve alert',
+  ack: 'รับทราบและบันทึกแผนแก้ไข',
+  snooze: 'พักการแจ้งเตือนชั่วคราว',
+  resolve: 'ปิดเคส (แก้ไขแล้ว)',
 };
 
 const ACTION_PLACEHOLDER: Record<TriageAction, string> = {
-  ack: 'e.g. Called PM — pausing 2 high-CPA ad sets & launching new creatives Fri',
-  snooze: 'e.g. Client on seasonal holiday — re-check pacing next Monday',
-  resolve: 'e.g. Tracking fixed & KPI back above target',
+  ack: 'เช่น คุยกับ PM แล้ว จะปิด Ad Set ที่ CPA สูง และส่งชิ้นงานใหม่วันศุกร์',
+  snooze: 'เช่น ลูกค้าหยุดแคมเปญช่วงวันหยุด นัดตรวจใหม่วันจันทร์หน้า',
+  resolve: 'เช่น แก้ Tracking และผลงานกลับมาเกินเป้าแล้ว',
 };
 
 export const TriageModal: React.FC<TriageModalProps> = ({
@@ -56,7 +57,8 @@ export const TriageModal: React.FC<TriageModalProps> = ({
         position: 'fixed',
         inset: 0,
         zIndex: 60,
-        background: 'rgba(32, 37, 34, 0.32)',
+        background: 'rgba(17, 24, 39, 0.34)',
+        backdropFilter: 'blur(3px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -68,50 +70,53 @@ export const TriageModal: React.FC<TriageModalProps> = ({
         onSubmit={submit}
         style={{
           width: 'min(480px, 100%)',
-          background: '#fff',
-          border: `1px solid ${SURFACE.border}`,
-          borderRadius: 14,
-          boxShadow: '0 14px 36px rgba(32, 37, 34, 0.16)',
-          padding: '20px 22px',
+          background: '#FFFFFF',
+          borderRadius: 16,
+          boxShadow: '0 20px 50px rgba(15, 23, 42, 0.2)',
+          padding: '24px 26px',
           display: 'grid',
-          gap: 14,
+          gap: 16,
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
-          <div style={{ display: 'grid', gap: 4 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <AlertCodeBadge code={alert.code} severity={alert.severity} />
-              <strong style={{ fontSize: 16, fontWeight: 650 }}>{ACTION_TITLE[action]}</strong>
+          <div style={{ display: 'grid', gap: 6 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <AlertHumanBadge code={alert.code} severity={alert.severity} />
+              <strong style={{ fontSize: 16.5, fontWeight: 700 }}>{ACTION_TITLE[action]}</strong>
             </div>
             <div style={{ fontSize: 13, color: INK.muted }}>
-              <strong style={{ color: INK.primary }}>{alert.client}</strong> · {rule.title}
+              <strong style={{ color: INK.primary }}>{alert.client}</strong> · {rule.titleTh}
             </div>
           </div>
           <button
             type="button"
             onClick={onCancel}
+            aria-label="ปิดหน้าต่าง"
             style={{
+              width: 30,
+              height: 30,
               border: 0,
-              background: 'none',
-              fontSize: 20,
-              lineHeight: 1,
+              borderRadius: 8,
+              background: SURFACE.subtleBg,
               color: INK.muted,
               cursor: 'pointer',
-              padding: 0,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
           >
-            ×
+            <X size={16} strokeWidth={2} />
           </button>
         </div>
 
         <div
           style={{
-            padding: '10px 12px',
-            borderRadius: 8,
-            background: SURFACE.pageBg,
-            border: `1px solid ${SURFACE.divider}`,
-            fontSize: 12.5,
+            padding: '12px 14px',
+            borderRadius: 10,
+            background: SURFACE.subtleBg,
+            fontSize: 13,
             color: INK.secondary,
+            lineHeight: 1.5,
           }}
         >
           {alert.summary}
@@ -119,7 +124,7 @@ export const TriageModal: React.FC<TriageModalProps> = ({
 
         {action === 'snooze' && (
           <div style={{ display: 'grid', gap: 6 }}>
-            <span style={{ fontSize: 12, fontWeight: 500, color: INK.muted }}>Snooze duration</span>
+            <span style={{ fontSize: 12.5, fontWeight: 500, color: INK.muted }}>ระยะเวลาพักการแจ้งเตือน</span>
             <div className="cc-seg" style={{ justifySelf: 'start' }}>
               {[3, 7, 14, 30].map((d) => (
                 <button
@@ -128,15 +133,15 @@ export const TriageModal: React.FC<TriageModalProps> = ({
                   data-active={snoozeDays === d}
                   onClick={() => setSnoozeDays(d)}
                 >
-                  {d} days
+                  {d} วัน
                 </button>
               ))}
             </div>
           </div>
         )}
 
-        <label style={{ display: 'grid', gap: 6, fontSize: 12, fontWeight: 500, color: INK.muted }}>
-          Action note (optional · saved to Postgres as {actor})
+        <label style={{ display: 'grid', gap: 6, fontSize: 12.5, fontWeight: 500, color: INK.muted }}>
+          บันทึกแผนดำเนินการ (ไม่บังคับ · บันทึกในชื่อ {actor})
           <textarea
             value={note}
             onChange={(e) => setNote(e.target.value)}
@@ -145,23 +150,29 @@ export const TriageModal: React.FC<TriageModalProps> = ({
             autoFocus
             style={{
               border: `1px solid ${SURFACE.border}`,
-              borderRadius: 9,
-              padding: '9px 11px',
+              borderRadius: 10,
+              padding: '10px 12px',
               fontSize: 13.5,
               color: INK.primary,
-              background: '#fff',
+              background: '#FFFFFF',
               resize: 'vertical',
               outline: 'none',
             }}
           />
         </label>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 2 }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}>
           <button type="button" className="cc-btn" onClick={onCancel} disabled={saving}>
-            Cancel
+            ยกเลิก
           </button>
           <button type="submit" className="cc-btn cc-btn-primary" disabled={saving}>
-            {saving ? 'Saving…' : action === 'ack' ? 'Save acknowledgement' : action === 'snooze' ? `Snooze ${snoozeDays}d` : 'Mark resolved'}
+            {saving
+              ? 'กำลังบันทึก…'
+              : action === 'ack'
+                ? 'บันทึกรับทราบ'
+                : action === 'snooze'
+                  ? `พัก ${snoozeDays} วัน`
+                  : 'ยืนยันปิดเคส'}
           </button>
         </div>
       </form>

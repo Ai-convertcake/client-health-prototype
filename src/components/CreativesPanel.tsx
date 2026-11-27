@@ -193,12 +193,11 @@ export const CreativesPanel: React.FC<CreativesPanelProps> = ({ clientName }) =>
         <section className="cc-hero-card" style={{ display: 'grid', gap: 14 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
             <div>
-              <h3 style={{ margin: 0, fontSize: 18, fontWeight: 650, letterSpacing: '-0.3px' }}>
-                Creative Coverage Matrix (Awareness Stage × Pillar)
+              <h3 style={{ margin: 0, fontSize: 17, fontWeight: 700, letterSpacing: '-0.01em' }}>
+                ตารางความครอบคลุมชิ้นงาน (Buyer Stage × Pillar)
               </h3>
               <div style={{ fontSize: 12.5, color: INK.muted, marginTop: 2 }}>
-                {data?.tagged_ads} of {data?.total_ads} ads AI-tagged · click any cell to filter creatives · Source:{' '}
-                <code className="cc-mono">creative_tag</code>
+                ติดแท็ก AI แล้ว {data?.tagged_ads} จาก {data?.total_ads} ชิ้นงาน · คลิกช่องใดก็ได้เพื่อกรองดูชิ้นงาน
               </div>
             </div>
           </div>
@@ -276,11 +275,10 @@ export const CreativesPanel: React.FC<CreativesPanelProps> = ({ clientName }) =>
       {/* Summary Strip */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13, color: INK.muted, flexWrap: 'wrap', gap: 8 }}>
         <span>
-          Showing <strong style={{ color: INK.primary }}>{filtered.length}</strong> of {data?.total_ads ?? 0} creatives ·{' '}
-          {data?.thumb_ads ?? 0} thumbnails (<code className="cc-mono">ad_thumb</code>) ·{' '}
-          {data?.tagged_ads ?? 0} AI-tagged (<code className="cc-mono">creative_tag</code>)
+          แสดง <strong style={{ color: INK.primary }}>{filtered.length}</strong> จาก {data?.total_ads ?? 0} ชิ้นงาน ·{' '}
+          มีภาพตัวอย่าง {data?.thumb_ads ?? 0} ชิ้น · ติดแท็ก AI {data?.tagged_ads ?? 0} ชิ้น
         </span>
-        <span>Total creative spend ({days}D): <strong style={{ color: INK.primary }}>{fmtThb(totalSpend)}</strong></span>
+        <span>งบชิ้นงานรวม ({days} วัน): <strong style={{ color: INK.primary }}>{fmtThb(totalSpend)}</strong></span>
       </div>
 
       {/* Empty State */}
@@ -444,7 +442,7 @@ export const CreativesPanel: React.FC<CreativesPanelProps> = ({ clientName }) =>
                     gap: '10px 8px',
                     padding: '12px 16px',
                     borderTop: `1px solid ${SURFACE.divider}`,
-                    background: SURFACE.nestedBg,
+                    background: SURFACE.subtleBg,
                     fontSize: 12.5,
                   }}
                 >

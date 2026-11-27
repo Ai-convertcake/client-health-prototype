@@ -1,4 +1,14 @@
 import React, { useMemo, useState } from 'react';
+import { ChevronRight } from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { BRAND, getPlatformMeta, INK, SURFACE } from '../config/theme';
 import type { DailySpendPlatformRow } from '../types';
 import { fmtCompact, fmtNum, fmtShortDate } from '../utils/format';
@@ -20,12 +30,13 @@ interface Bucket {
   totalRevenue: number;
   totalResults: number;
   byPlatform: Record<string, number>;
+  [platformKey: string]: unknown;
 }
 
 function startOfWeekIso(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d));
-  const wd = (dt.getUTCDay() + 6) % 7; // Monday = 0
+  const wd = (dt.getUTCDay() + 6) % 7;
   dt.setUTCDate(dt.getUTCDate() - wd);
   return dt.toISOString().slice(0, 10);
 }
@@ -33,10 +44,8 @@ function startOfWeekIso(iso: string): string {
 export const SpendBarChart: React.FC<SpendBarChartProps> = ({ rows, onSelectPlatform }) => {
   const [range, setRange] = useState<RangeKey>('30');
   const [mode, setMode] = useState<ModeKey>('platform');
-  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
-  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
-  // Deduplicate tiktok_gmv_max only if needed? Keep distinct platform names so user sees exact breakdown.
   const platforms = useMemo(() => {
     const totals: Record<string, number> = {};
     for (const r of rows) {
@@ -61,7 +70,7 @@ export const SpendBarChart: React.FC<SpendBarChartProps> = ({ rows, onSelectPlat
           b = {
             key: wk,
             label: fmtShortDate(wk),
-            title: `Week of ${fmtShortDate(wk)}`,
+            title: `สัปดาห์ ${fmtShortDate(wk)}`,
             range: `${fmtShortDate(wk)} – ${fmtShortDate(r.day)}`,
             totalSpend: 0,
             totalRevenue: 0,
@@ -74,6 +83,7 @@ export const SpendBarChart: React.FC<SpendBarChartProps> = ({ rows, onSelectPlat
         b.totalRevenue += r.revenue;
         b.totalResults += r.results;
         b.byPlatform[r.platform] = (b.byPlatform[r.platform] || 0) + r.spend_thb;
+        b[`pl_${r.platform}`] = b.byPlatform[r.platform];
         b.range = `${fmtShortDate(wk)} – ${fmtShortDate(r.day)}`;
       }
       return Array.from(map.values())
@@ -103,6 +113,7 @@ export const SpendBarChart: React.FC<SpendBarChartProps> = ({ rows, onSelectPlat
       b.totalRevenue += r.revenue;
       b.totalResults += r.results;
       b.byPlatform[r.platform] = (b.byPlatform[r.platform] || 0) + r.spend_thb;
+      b[`pl_${r.platform}`] = b.byPlatform[r.platform];
     }
     return Array.from(map.values());
   }, [rows, range]);
@@ -110,33 +121,27 @@ export const SpendBarChart: React.FC<SpendBarChartProps> = ({ rows, onSelectPlat
   if (!buckets.length) {
     return (
       <section className="cc-hero-card">
-        <h3 style={{ margin: 0, fontSize: 20, fontWeight: 650, letterSpacing: '-0.4px' }}>
-          Advertising spend
+        <h3 style={{ margin: 0, fontSize: 17, fontWeight: 700, letterSpacing: '-0.01em' }}>
+          งบโฆษณาแยกตามช่องทาง (Ad Spend)
         </h3>
         <p style={{ margin: '8px 0 0', color: INK.muted, fontSize: 13 }}>
-          No paid media or marketplace spend recorded in the last 84 days.
+          ยังไม่มีข้อมูลการใช้งบโฆษณาในช่วง 84 วันที่ผ่านมา
         </p>
       </section>
     );
   }
 
-  const maxSpend = Math.max(...buckets.map((b) => b.totalSpend), 1);
-  const q = maxSpend / 4;
-  const niceSteps = [100, 250, 500, 1000, 2500, 5000, 10000, 20000, 25000, 50000, 100000, 250000, 500000];
-  const step = niceSteps.find((s) => s >= q) ?? Math.ceil(q / 100000) * 100000;
-  const yTop = step * 4;
-
-  const activeIndex = selectedIdx != null && selectedIdx < buckets.length ? selectedIdx : buckets.length - 1;
-  const selBucket = buckets[activeIndex];
-  const hoverBucket = hoverIdx != null && hoverIdx < buckets.length ? buckets[hoverIdx] : null;
+  const selBucket =
+    (selectedKey ? buckets.find((b) => b.key === selectedKey) : null) ??
+    buckets[buckets.length - 1];
 
   const totalSpend = buckets.reduce((a, b) => a + b.totalSpend, 0);
   const totalRevenue = buckets.reduce((a, b) => a + b.totalRevenue, 0);
   const totalResults = buckets.reduce((a, b) => a + b.totalResults, 0);
-  const every = buckets.length > 14 ? 5 : 1;
 
   return (
     <section className="cc-hero-card" style={{ display: 'grid', gap: 22 }}>
+      {/* Header + Reference Inline Underlined Period Tabs */}
       <div
         style={{
           display: 'flex',
@@ -147,22 +152,22 @@ export const SpendBarChart: React.FC<SpendBarChartProps> = ({ rows, onSelectPlat
         }}
       >
         <div>
-          <h3 style={{ margin: 0, fontSize: 20, fontWeight: 650, letterSpacing: '-0.4px' }}>
-            Advertising spend
+          <h3 style={{ margin: 0, fontSize: 17, fontWeight: 700, letterSpacing: '-0.01em' }}>
+            งบโฆษณาแยกตามช่องทาง (Ad Spend)
           </h3>
-          <div style={{ fontSize: 13, color: INK.muted, marginTop: 2 }}>
-            {range === '12w' ? 'Last 12 weeks' : `Last ${range} days`} · THB across {platforms.length}{' '}
-            {platforms.length === 1 ? 'channel' : 'channels'}
+          <div style={{ fontSize: 12.5, color: INK.muted, marginTop: 2 }}>
+            {range === '12w' ? 'ย้อนหลัง 12 สัปดาห์' : `ย้อนหลัง ${range} วัน`} · {platforms.length} ช่องทาง
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <div className="cc-seg">
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap' }}>
+          <div className="cc-inline-tabs">
             {(
               [
-                ['7', '7D'],
-                ['14', '14D'],
-                ['30', '30D'],
-                ['12w', '12W'],
+                ['7', '7 วัน'],
+                ['14', '14 วัน'],
+                ['30', '30 วัน'],
+                ['12w', '12 สัปดาห์'],
               ] as [RangeKey, string][]
             ).map(([k, lbl]) => (
               <button
@@ -171,275 +176,214 @@ export const SpendBarChart: React.FC<SpendBarChartProps> = ({ rows, onSelectPlat
                 data-active={range === k}
                 onClick={() => {
                   setRange(k);
-                  setSelectedIdx(null);
-                  setHoverIdx(null);
+                  setSelectedKey(null);
                 }}
               >
                 {lbl}
               </button>
             ))}
           </div>
+
           <div className="cc-seg">
-            {(
-              [
-                ['total', 'Total'],
-                ['platform', 'By platform'],
-              ] as [ModeKey, string][]
-            ).map(([k, lbl]) => (
-              <button key={k} type="button" data-active={mode === k} onClick={() => setMode(k)}>
-                {lbl}
-              </button>
-            ))}
+            <button type="button" data-active={mode === 'platform'} onClick={() => setMode('platform')}>
+              แยกช่องทาง
+            </button>
+            <button type="button" data-active={mode === 'total'} onClick={() => setMode('total')}>
+              ยอดรวม
+            </button>
           </div>
         </div>
       </div>
 
-      {/* Big Headline Metrics */}
-      <div style={{ display: 'flex', gap: 44, flexWrap: 'wrap' }}>
-        <div>
-          <div style={{ fontSize: 13, color: INK.muted }}>Advertising spend</div>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-            <span style={{ fontSize: 38, fontWeight: 700, letterSpacing: '-1.3px', lineHeight: 1.1 }}>
-              {fmtNum(Math.round(totalSpend))}
-            </span>
-            <span style={{ fontSize: 13, color: INK.muted }}>THB</span>
-          </div>
-        </div>
-        {totalRevenue > 0 ? (
+      {/* Headline Metrics + Legend */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-end',
+          gap: 24,
+          flexWrap: 'wrap',
+        }}
+      >
+        <div style={{ display: 'flex', gap: 40, flexWrap: 'wrap' }}>
           <div>
-            <div style={{ fontSize: 13, color: INK.muted }}>Platform-attributed revenue / GMV</div>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-              <span style={{ fontSize: 38, fontWeight: 700, letterSpacing: '-1.3px', lineHeight: 1.1 }}>
-                {fmtNum(Math.round(totalRevenue))}
+            <div style={{ fontSize: 12.5, color: INK.muted }}>งบโฆษณารวม</div>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginTop: 2 }}>
+              <span style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.1 }}>
+                ฿{fmtNum(Math.round(totalSpend))}
               </span>
-              <span style={{ fontSize: 13, color: INK.muted }}>THB</span>
             </div>
           </div>
-        ) : (
-          <div>
-            <div style={{ fontSize: 13, color: INK.muted }}>Platform results (leads / msgs / conv)</div>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-              <span style={{ fontSize: 38, fontWeight: 700, letterSpacing: '-1.3px', lineHeight: 1.1 }}>
-                {fmtNum(Math.round(totalResults))}
-              </span>
-              <span style={{ fontSize: 13, color: INK.muted }}>results</span>
+          {totalRevenue > 0 ? (
+            <div>
+              <div style={{ fontSize: 12.5, color: INK.muted }}>ยอดขายจากแพลตฟอร์ม (Revenue / GMV)</div>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginTop: 2 }}>
+                <span style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.1 }}>
+                  ฿{fmtNum(Math.round(totalRevenue))}
+                </span>
+              </div>
             </div>
-          </div>
-        )}
-      </div>
-
-      {/* Stacked Vertical Bar Chart */}
-      <div style={{ display: 'grid', gridTemplateColumns: '44px minmax(0, 1fr)', gap: 8 }}>
-        <div style={{ position: 'relative', height: 210, fontSize: 11, color: INK.muted, whiteSpace: 'nowrap' }}>
-          {[0, 1, 2, 3, 4].map((i) => (
-            <span
-              key={i}
-              style={{
-                position: 'absolute',
-                right: 0,
-                top: `${100 - i * 25}%`,
-                transform: 'translateY(-50%)',
-              }}
-            >
-              {fmtCompact((yTop * i) / 4)}
-            </span>
-          ))}
-        </div>
-
-        <div
-          onMouseLeave={() => setHoverIdx(null)}
-          style={{ position: 'relative', height: 210 }}
-        >
-          {[0, 1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              style={{
-                position: 'absolute',
-                left: 0,
-                right: 0,
-                top: `${100 - i * 25}%`,
-                borderTop: `1px dashed ${SURFACE.divider}`,
-              }}
-            />
-          ))}
-
-          <div style={{ position: 'absolute', inset: 0, display: 'flex', gap: buckets.length > 20 ? 3 : 6 }}>
-            {buckets.map((b, k) => {
-              const isSelected = k === activeIndex;
-              const isHovered = k === hoverIdx;
-              const hPct = Math.max(0, Math.min(100, (b.totalSpend / yTop) * 100));
-              return (
-                <div
-                  key={b.key}
-                  onMouseEnter={() => setHoverIdx(k)}
-                  onClick={() => setSelectedIdx(k)}
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    height: '100%',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'flex-end',
-                    alignItems: 'center',
-                    cursor: 'pointer',
-                    borderRadius: 7,
-                    background: isSelected ? BRAND.primarySoft : 'transparent',
-                  }}
-                >
-                  {buckets.length <= 14 && (
-                    <span style={{ fontSize: 10, color: INK.subtle, marginBottom: 4, whiteSpace: 'nowrap' }}>
-                      {fmtCompact(b.totalSpend)}
-                    </span>
-                  )}
-                  <div
-                    style={{
-                      width: buckets.length > 20 ? '74%' : '62%',
-                      maxWidth: 44,
-                      height: `${hPct.toFixed(1)}%`,
-                      display: 'flex',
-                      flexDirection: 'column-reverse',
-                      borderRadius: '4px 4px 0 0',
-                      overflow: 'hidden',
-                    }}
-                  >
-                    {mode === 'platform' ? (
-                      platforms.map((pl) => {
-                        const val = b.byPlatform[pl] || 0;
-                        if (val <= 0 || b.totalSpend <= 0) return null;
-                        const pm = getPlatformMeta(pl);
-                        return (
-                          <div
-                            key={pl}
-                            style={{
-                              flex: 'none',
-                              height: `${((val / b.totalSpend) * 100).toFixed(2)}%`,
-                              background: pm.color,
-                            }}
-                          />
-                        );
-                      })
-                    ) : (
-                      <div
-                        style={{
-                          height: '100%',
-                          background: isSelected || isHovered ? BRAND.primary : BRAND.primaryBarSoft,
-                        }}
-                      />
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {hoverBucket && hoverIdx != null && (
-            <div
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: `${Math.min(80, Math.max(20, ((hoverIdx + 0.5) / buckets.length) * 100))}%`,
-                transform: 'translateX(-50%)',
-                zIndex: 5,
-                minWidth: 220,
-                background: '#fff',
-                border: `1px solid ${SURFACE.border}`,
-                borderRadius: 12,
-                boxShadow: '0 8px 24px rgba(32,37,34,.12)',
-                padding: '12px 15px',
-                pointerEvents: 'none',
-                display: 'grid',
-                gap: 8,
-              }}
-            >
-              <div>
-                <div style={{ fontWeight: 650 }}>{hoverBucket.title}</div>
-                <div style={{ fontSize: 12, color: INK.muted }}>{hoverBucket.range}</div>
-              </div>
-              <div style={{ display: 'grid', gap: 5, borderTop: `1px solid ${SURFACE.divider}`, paddingTop: 8 }}>
-                {platforms.map((pl) => {
-                  const val = hoverBucket.byPlatform[pl] || 0;
-                  if (val <= 0) return null;
-                  const pm = getPlatformMeta(pl);
-                  return (
-                    <div
-                      key={pl}
-                      style={{ display: 'flex', justifyContent: 'space-between', gap: 16, fontSize: 13 }}
-                    >
-                      <span style={{ display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}>
-                        <span style={{ width: 8, height: 8, borderRadius: '50%', background: pm.color }} />
-                        {pm.label}
-                      </span>
-                      <span style={{ fontWeight: 600 }}>{fmtNum(Math.round(val))}</span>
-                    </div>
-                  );
-                })}
-              </div>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  borderTop: `1px solid ${SURFACE.divider}`,
-                  paddingTop: 8,
-                  fontSize: 13,
-                }}
-              >
-                <span style={{ color: INK.muted }}>Total · THB</span>
-                <strong style={{ fontWeight: 650 }}>{fmtNum(Math.round(hoverBucket.totalSpend))}</strong>
+          ) : (
+            <div>
+              <div style={{ fontSize: 12.5, color: INK.muted }}>ผลลัพธ์รวม (Leads / แชท / Conv)</div>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginTop: 2 }}>
+                <span style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.1 }}>
+                  {fmtNum(Math.round(totalResults))}
+                </span>
+                <span style={{ fontSize: 13, color: INK.muted }}>รายการ</span>
               </div>
             </div>
           )}
         </div>
 
-        <span />
-        <div style={{ display: 'flex', gap: buckets.length > 20 ? 3 : 6 }}>
-          {buckets.map((b, k) => {
-            const on = k === activeIndex;
-            const show = k % every === 0 || k === buckets.length - 1;
-            return (
-              <span
-                key={b.key}
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  textAlign: 'center',
-                  fontSize: 11,
-                  whiteSpace: 'nowrap',
-                  color: on ? BRAND.primary : INK.muted,
-                  fontWeight: on ? 600 : 400,
-                }}
-              >
-                {show ? b.label : ''}
-              </span>
-            );
-          })}
-        </div>
+        {mode === 'platform' && (
+          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 12, color: INK.muted }}>
+            {platforms.map((pl) => {
+              const pm = getPlatformMeta(pl);
+              return (
+                <span key={pl} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: pm.color }} />
+                  {pm.label}
+                </span>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      {/* Selected Period Platform Breakdown Cards (click to open Drawer!) */}
-      <div style={{ borderTop: `1px solid ${SURFACE.divider}`, paddingTop: 18, display: 'grid', gap: 14 }}>
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'baseline',
-            gap: 12,
-            flexWrap: 'wrap',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <strong style={{ fontSize: 17, fontWeight: 650 }}>{selBucket.title}</strong>
-            <span style={{ fontSize: 13, color: INK.muted }}>{selBucket.range}</span>
+      {/* Pill-Capped Vertical Bar Chart (Recharts — Reference Leave Request Motif) */}
+      <div style={{ width: '100%', height: 224 }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart
+            data={buckets}
+            margin={{ top: 6, right: 6, left: 0, bottom: 2 }}
+            barCategoryGap={buckets.length > 20 ? '26%' : '42%'}
+            onClick={(state) => {
+              const idx = state?.activeTooltipIndex;
+              if (typeof idx === 'number' && buckets[idx]) {
+                setSelectedKey(buckets[idx].key);
+              }
+            }}
+          >
+            <CartesianGrid vertical={false} stroke="#F0F2F5" />
+            <XAxis
+              dataKey="label"
+              axisLine={false}
+              tickLine={false}
+              tick={{ fill: '#9CA3AF', fontSize: 11.5 }}
+              minTickGap={18}
+              dy={6}
+            />
+            <YAxis
+              axisLine={false}
+              tickLine={false}
+              tick={{ fill: '#9CA3AF', fontSize: 11.5 }}
+              width={48}
+              tickFormatter={(v) => fmtCompact(Number(v))}
+            />
+            <Tooltip
+              cursor={{ fill: 'rgba(22, 119, 229, 0.06)', radius: 8 }}
+              content={({ active, payload }) => {
+                if (!active || !payload?.length) return null;
+                const b = payload[0].payload as Bucket;
+                return (
+                  <div
+                    style={{
+                      background: '#FFFFFF',
+                      borderRadius: 12,
+                      boxShadow: '0 10px 28px rgba(15, 23, 42, 0.14)',
+                      padding: '12px 15px',
+                      minWidth: 210,
+                      display: 'grid',
+                      gap: 8,
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: 13.5, color: INK.primary }}>{b.title}</div>
+                      <div style={{ fontSize: 11.5, color: INK.muted }}>{b.range}</div>
+                    </div>
+                    <div style={{ display: 'grid', gap: 5, borderTop: `1px solid ${SURFACE.divider}`, paddingTop: 8 }}>
+                      {platforms.map((pl) => {
+                        const val = b.byPlatform[pl] || 0;
+                        if (val <= 0) return null;
+                        const pm = getPlatformMeta(pl);
+                        return (
+                          <div
+                            key={pl}
+                            style={{ display: 'flex', justifyContent: 'space-between', gap: 14, fontSize: 12.5 }}
+                          >
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, color: INK.secondary }}>
+                              <span style={{ width: 7, height: 7, borderRadius: '50%', background: pm.color }} />
+                              {pm.label}
+                            </span>
+                            <span style={{ fontWeight: 600 }}>฿{fmtNum(Math.round(val))}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        borderTop: `1px solid ${SURFACE.divider}`,
+                        paddingTop: 8,
+                        fontSize: 13,
+                      }}
+                    >
+                      <span style={{ color: INK.muted }}>รวมทั้งหมด</span>
+                      <strong>฿{fmtNum(Math.round(b.totalSpend))}</strong>
+                    </div>
+                  </div>
+                );
+              }}
+            />
+
+            {mode === 'platform' ? (
+              platforms.map((pl, idx) => {
+                const pm = getPlatformMeta(pl);
+                const isTop = idx === platforms.length - 1;
+                return (
+                  <Bar
+                    key={pl}
+                    dataKey={`pl_${pl}`}
+                    stackId="spend"
+                    fill={pm.color}
+                    maxBarSize={22}
+                    radius={isTop ? [6, 6, 0, 0] : [0, 0, 0, 0]}
+                    isAnimationActive={false}
+                  />
+                );
+              })
+            ) : (
+              <Bar
+                dataKey="totalSpend"
+                fill={BRAND.primary}
+                maxBarSize={22}
+                radius={[6, 6, 0, 0]}
+                isAnimationActive={false}
+              />
+            )}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+
+      {/* Selected Day / Week Channel Breakdown — Clickable to open Campaign Drawer */}
+      <div style={{ borderTop: `1px solid ${SURFACE.divider}`, paddingTop: 18, display: 'grid', gap: 12 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+            <strong style={{ fontSize: 15, fontWeight: 700 }}>{selBucket.title}</strong>
+            <span style={{ fontSize: 12.5, color: INK.muted }}>คลิกที่ช่องทางเพื่อดูระดับ Campaign / Ad Set / Ad</span>
           </div>
-          <strong style={{ fontSize: 17, fontWeight: 650 }}>
-            {fmtNum(Math.round(selBucket.totalSpend))} THB
+          <strong style={{ fontSize: 15.5, fontWeight: 700 }}>
+            ฿{fmtNum(Math.round(selBucket.totalSpend))}
           </strong>
         </div>
 
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-            gap: '10px 14px',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(205px, 1fr))',
+            gap: 10,
           }}
         >
           {platforms.map((pl) => {
@@ -450,37 +394,40 @@ export const SpendBarChart: React.FC<SpendBarChartProps> = ({ rows, onSelectPlat
                 key={pl}
                 type="button"
                 onClick={() => onSelectPlatform(pl)}
-                className="cc-card-hover"
                 style={{
-                  border: `1px solid ${SURFACE.divider}`,
-                  background: '#fff',
-                  borderRadius: 10,
-                  padding: '10px 12px',
+                  border: 0,
+                  background: SURFACE.subtleBg,
+                  borderRadius: 12,
+                  padding: '12px 15px',
                   cursor: 'pointer',
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
                   gap: 12,
-                  fontSize: 14,
+                  fontSize: 13.5,
                   color: INK.primary,
                   textAlign: 'left',
+                  transition: 'background-color 140ms ease-out',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.background = BRAND.primarySoft;
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = SURFACE.subtleBg;
                 }}
               >
-                <span style={{ display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 500 }}>
                   <span style={{ width: 8, height: 8, borderRadius: '50%', background: pm.color }} />
                   {pm.label}
                 </span>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <span style={{ fontWeight: 600 }}>{fmtNum(Math.round(val))}</span>
-                  <span style={{ color: INK.subtle }}>›</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontWeight: 700 }}>฿{fmtNum(Math.round(val))}</span>
+                  <ChevronRight size={15} strokeWidth={1.8} style={{ color: INK.subtle }} />
                 </span>
               </button>
             );
           })}
         </div>
-        <p style={{ margin: 0, fontSize: 12, color: INK.muted }}>
-          Hover a bar for channel breakdown · click a bar to pin it · click any channel card to inspect Campaign › Ad Set › Ad detail.
-        </p>
       </div>
     </section>
   );

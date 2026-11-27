@@ -223,7 +223,7 @@ export const DataDirectoryView: React.FC<DataDirectoryViewProps> = ({
                   </button>
 
                   {isOpen && (
-                    <div style={{ padding: '16px 20px 20px', background: SURFACE.nestedBg, display: 'grid', gap: 16 }}>
+                    <div style={{ padding: '16px 20px 20px', background: SURFACE.subtleBg, display: 'grid', gap: 16 }}>
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14, fontSize: 13 }}>
                         <div>
                           <div style={{ fontSize: 11.5, color: INK.muted, marginBottom: 2 }}>Upstream Source</div>

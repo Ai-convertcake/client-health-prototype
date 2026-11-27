@@ -1,85 +1,96 @@
 /**
- * Convert Cake OS — Design System Tokens
+ * Convert Cake Client Health — Premium Minimalist Design Tokens
  *
- * Edit this file to customize brand colors, status badges, or platform accents
- * across the entire Client Health UI. CSS variables in `src/index.css` mirror
- * these values for stylesheets.
+ * Airy soft-gray canvas (#F5F6F8) with borderless floating white cards,
+ * whisper-soft elevation shadows, crisp editorial blue (#1677E5),
+ * soft coral (#EB6367), warm amber (#F2994A), and calm emerald (#22A565).
+ *
+ * Edit this file + `src/index.css` to customize the entire visual identity.
  */
 
 export const BRAND = {
   companyName: 'Convert Cake',
-  badge: 'OS',
   productTitle: 'Client Health',
-  primary: '#1D48F3',
-  primaryHover: '#1638c9',
-  primarySoft: '#EFF3FE',
-  primaryBarSoft: '#c8d3fb',
+  primary: '#1677E5',
+  primaryHover: '#1062C4',
+  primarySoft: '#EEF5FE',
+  primaryMuted: '#9EC5FA',
 } as const;
 
 export const SURFACE = {
-  pageBg: '#fafaf9',
-  cardBg: '#ffffff',
-  subtleBg: '#fafaf9',
-  nestedBg: '#fcfcfb',
-  trackBg: '#f2f3ef',
-  border: '#e5e8e3',
-  headerBorder: '#e6e7e3',
-  divider: '#eef0ec',
-  hoverBorder: '#c9cec7',
+  pageBg: '#F5F6F8',
+  cardBg: '#FFFFFF',
+  subtleBg: '#F9FAFB',
+  hoverBg: '#F8F9FB',
+  trackBg: '#EEF0F4',
+  divider: '#F0F2F5',
+  border: '#E6E9EF',
 } as const;
 
 export const INK = {
-  primary: '#202522',
-  secondary: '#454b46',
-  muted: '#626963',
-  subtle: '#8a918b',
-  faint: '#9aa19b',
+  primary: '#111827',
+  secondary: '#4B5563',
+  muted: '#6B7280',
+  subtle: '#9CA3AF',
+  faint: '#C2C8D0',
 } as const;
 
 export type RiskKey = 'red' | 'yellow' | 'green';
 
 export const STATUS_STYLE: Record<
   RiskKey,
-  { label: string; shortLabel: string; fg: string; bg: string; border: string; dot: string; rank: number }
+  {
+    label: string;
+    labelTh: string;
+    shortLabel: string;
+    color: string;
+    fg: string;
+    bg: string;
+    dot: string;
+    rank: number;
+  }
 > = {
   red: {
     label: 'Critical',
-    shortLabel: 'Critical',
-    fg: '#B00000',
-    bg: '#FDECEC',
-    border: '#f3d6d6',
-    dot: '#CC0000',
+    labelTh: 'ต้องดูแลด่วน',
+    shortLabel: 'ด่วน',
+    color: '#EB6367',
+    fg: '#C83A40',
+    bg: '#FDF2F2',
+    dot: '#EB6367',
     rank: 0,
   },
   yellow: {
-    label: 'Needs attention',
-    shortLabel: 'Needs attention',
-    fg: '#A15C00',
-    bg: '#FFF3DC',
-    border: '#f5dfb2',
-    dot: '#F29D12',
+    label: 'Watch',
+    labelTh: 'เฝ้าระวัง',
+    shortLabel: 'เฝ้าระวัง',
+    color: '#F2994A',
+    fg: '#B86214',
+    bg: '#FEF6EC',
+    dot: '#F2994A',
     rank: 1,
   },
   green: {
-    label: 'On track',
-    shortLabel: 'On track',
-    fg: '#286343',
-    bg: '#E6F1EA',
-    border: '#cde3d5',
-    dot: '#2F8A57',
+    label: 'On Track',
+    labelTh: 'ปกติ',
+    shortLabel: 'ปกติ',
+    color: '#1677E5',
+    fg: '#1D7A4E',
+    bg: '#EEF9F3',
+    dot: '#22A565',
     rank: 2,
   },
 };
 
 export const PLATFORM_META: Record<string, { label: string; color: string; level2: string; manager: string }> = {
-  facebook: { label: 'Meta Ads', color: '#0866FF', level2: 'Ad set', manager: 'Meta Ads Manager' },
-  meta: { label: 'Meta Ads', color: '#0866FF', level2: 'Ad set', manager: 'Meta Ads Manager' },
-  google: { label: 'Google Ads', color: '#34A853', level2: 'Ad group', manager: 'Google Ads' },
-  tiktok: { label: 'TikTok Ads', color: '#111111', level2: 'Ad group', manager: 'TikTok Ads Manager' },
-  tiktok_gmv_max: { label: 'TikTok Shop', color: '#111111', level2: 'Campaign', manager: 'TikTok Seller Center' },
-  shopee: { label: 'Shopee', color: '#EE4D2D', level2: 'Keyword group', manager: 'Shopee Seller Center' },
-  lazada: { label: 'Lazada', color: '#0F146D', level2: 'Keyword group', manager: 'Lazada Seller Center' },
-  line: { label: 'LINE Ads', color: '#06C755', level2: 'Ad group', manager: 'LINE Ads Manager' },
+  facebook: { label: 'Meta Ads', color: '#1677E5', level2: 'Ad set', manager: 'Meta Ads Manager' },
+  meta: { label: 'Meta Ads', color: '#1677E5', level2: 'Ad set', manager: 'Meta Ads Manager' },
+  google: { label: 'Google Ads', color: '#22A565', level2: 'Ad group', manager: 'Google Ads' },
+  tiktok: { label: 'TikTok Ads', color: '#1F2937', level2: 'Ad group', manager: 'TikTok Ads Manager' },
+  tiktok_gmv_max: { label: 'TikTok Shop', color: '#0D9488', level2: 'Campaign', manager: 'TikTok Seller Center' },
+  shopee: { label: 'Shopee', color: '#EB6367', level2: 'Keyword group', manager: 'Shopee Seller Center' },
+  lazada: { label: 'Lazada', color: '#4F46E5', level2: 'Keyword group', manager: 'Lazada Seller Center' },
+  line: { label: 'LINE Ads', color: '#10B981', level2: 'Ad group', manager: 'LINE Ads Manager' },
 };
 
 export function getPlatformMeta(platform: string | null | undefined) {
@@ -93,7 +104,7 @@ export function getPlatformMeta(platform: string | null | undefined) {
   if (key.includes('line')) return PLATFORM_META.line;
   return {
     label: platform || 'Other',
-    color: '#1D48F3',
+    color: '#1677E5',
     level2: 'Group',
     manager: 'Ad Platform',
   };
@@ -101,51 +112,51 @@ export function getPlatformMeta(platform: string | null | undefined) {
 
 export const SOURCE_BADGE: Record<string, { label: string; fg: string; bg: string; desc: string }> = {
   ad_daily: {
-    label: 'Live Ad Platform',
-    fg: '#286343',
-    bg: '#E6F1EA',
-    desc: 'Computed directly from daily Meta / Google / TikTok ad data.',
+    label: 'Ad Platform',
+    fg: '#1D7A4E',
+    bg: '#EEF9F3',
+    desc: 'ข้อมูลรายวันจาก Meta / Google / TikTok Ads',
   },
   client_outcome: {
-    label: 'Live Client Outcome',
-    fg: '#1D48F3',
-    bg: '#EFF3FE',
-    desc: 'Aggregated daily from the client’s off-platform Datalink outcome sheet (PII-free).',
+    label: 'Client Sheet',
+    fg: '#1677E5',
+    bg: '#EEF5FE',
+    desc: 'ยอดขาย/ลีดจริงรายวันจาก Datalink Sheet ของลูกค้า (ไม่เก็บ PII)',
   },
   google_custom_conv: {
-    label: 'Google Custom Conv',
-    fg: '#286343',
-    bg: '#E6F1EA',
-    desc: 'Computed from daily Google Ads custom conversion actions.',
+    label: 'Google Conv',
+    fg: '#1D7A4E',
+    bg: '#EEF9F3',
+    desc: 'ข้อมูล Custom Conversion รายวันจาก Google Ads',
   },
   marketplace_daily: {
-    label: 'Live Marketplace',
-    fg: '#286343',
-    bg: '#E6F1EA',
-    desc: 'Computed from daily Shopee / Lazada / TikTok Shop marketplace tables.',
+    label: 'Marketplace',
+    fg: '#1D7A4E',
+    bg: '#EEF9F3',
+    desc: 'ข้อมูลรายวันจาก Shopee / Lazada / TikTok Shop',
   },
   combo: {
-    label: 'Live Combo Rollup',
-    fg: '#1D48F3',
-    bg: '#EFF3FE',
-    desc: 'Cross-channel sum of child KPI rows (ratio of summed spend & outcomes).',
+    label: 'Cross-Channel',
+    fg: '#1677E5',
+    bg: '#EEF5FE',
+    desc: 'ผลรวมข้ามช่องทาง (คำนวณแบบ Ratio of Sums)',
   },
   sheet_fallback: {
-    label: 'KPI Sheet Fallback',
-    fg: '#A15C00',
-    bg: '#FFF3DC',
-    desc: 'Using KPI Tracker 30D snapshot because underlying daily sheet is unshared or manual.',
+    label: 'KPI Sheet (30D)',
+    fg: '#B86214',
+    bg: '#FEF6EC',
+    desc: 'ดึงค่าสรุป 30 วันจาก KPI Tracker (ยังไม่ได้แชร์ชีทรายวัน)',
   },
   missing: {
-    label: 'No Live Source',
-    fg: '#B00000',
-    bg: '#FDECEC',
-    desc: 'No daily source or sheet snapshot available — check Data Directory.',
+    label: 'รอเชื่อมข้อมูล',
+    fg: '#C83A40',
+    bg: '#FDF2F2',
+    desc: 'ยังไม่มีแหล่งข้อมูลรายวัน — ตรวจสอบใน Data Directory',
   },
   no_main_kpi: {
-    label: 'No Main KPI',
-    fg: '#626963',
-    bg: '#f2f3ef',
-    desc: 'Client has no row marked Main KPI in KPI Tracker.',
+    label: 'ยังไม่ตั้ง Main KPI',
+    fg: '#6B7280',
+    bg: '#F3F4F6',
+    desc: 'ลูกค้ายังไม่มีแถว Main KPI ใน KPI Tracker',
   },
 };
