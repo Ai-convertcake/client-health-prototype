@@ -147,7 +147,7 @@ export const DATA_CATALOG: TableDocEntry[] = [
     refreshCadence: 'Every 6 hours',
     primaryKey: '(tracker_row, day)',
     howToUse: 'Provides true daily bottom-funnel business outcomes (Portal Sales, Qualified Leads, Bookings, Customers, Marketplace GMV) without storing any customer personal data.',
-    exampleSql: `SELECT day, SUM(spend) AS spend, SUM(value) AS outcome_value\nFROM client_outcome_daily\nWHERE lower(client) = lower('SleepHappy')\n  AND day >= CURRENT_DATE - 30\nGROUP BY day ORDER BY day;`,
+    exampleSql: `SELECT day, SUM(spend) AS spend, SUM(value) AS outcome_value\nFROM client_outcome_daily\nWHERE lower(client) = lower('Nara Pet Pantry')\n  AND day >= CURRENT_DATE - 30\nGROUP BY day ORDER BY day;`,
     caveats: [
       'spend is NULL on sheets that only log outcomes (join ad_daily spend for Cost Per / ROAS).',
       'Check outcome_sync_status for clients whose Google Sheet still needs Viewer sharing with the service account.',
@@ -404,7 +404,7 @@ export const DATA_CATALOG: TableDocEntry[] = [
     refreshCadence: 'Every 6 hours',
     primaryKey: '(brand, page_id, day, dimension, label)',
     howToUse: 'Powers Client Detail -> Messages & Leads tab: sales funnel (lead_stage), lead_quality (genuine/low_quality/spam), price_given, reply_time vs reply_bought close rate, objections/drop-off blockers, buying_signal_group, and customer concerns.',
-    exampleSql: `SELECT dimension, label, SUM(conversations) AS conv_30d\nFROM lead_crm_daily\nWHERE lower(client) = lower('SleepHappy') AND day >= CURRENT_DATE - 30\nGROUP BY 1, 2 ORDER BY 1, conv_30d DESC;`,
+    exampleSql: `SELECT dimension, label, SUM(conversations) AS conv_30d\nFROM lead_crm_daily\nWHERE lower(client) = lower('Nara Pet Pantry') AND day >= CURRENT_DATE - 30\nGROUP BY 1, 2 ORDER BY 1, conv_30d DESC;`,
     caveats: [
       'Strictly PII-free counts — no lead names, phone numbers, or conversation transcripts.',
     ],
