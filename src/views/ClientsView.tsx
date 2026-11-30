@@ -67,6 +67,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
   onSearchChange,
   onOpenClient,
 }) => {
+  const [spendPositiveOnly, setSpendPositiveOnly] = useState(true);
   const [paidOnly, setPaidOnly] = useState(false);
   const [slackAwaitingOnly, setSlackAwaitingOnly] = useState(false);
   const [layout, setLayout] = useState<LayoutMode>('table');
@@ -100,6 +101,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
   const scoped = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return clients.filter((c) => {
+      if (spendPositiveOnly && (c.spend_30d_thb ?? 0) <= 0) return false;
       if (pmFilter !== 'all' && (c.pm?.trim() || 'Unassigned') !== pmFilter) return false;
       if (paidOnly && !c.is_paid_media) return false;
       if (first90Only && !c.first_90_days) return false;
@@ -118,13 +120,25 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
       }
       return true;
     });
-  }, [clients, pmFilter, paidOnly, first90Only, slackAwaitingOnly, complaintsByClient, searchQuery]);
+  }, [
+    clients,
+    spendPositiveOnly,
+    pmFilter,
+    paidOnly,
+    first90Only,
+    slackAwaitingOnly,
+    complaintsByClient,
+    searchQuery,
+  ]);
 
   const awaitingClientsCount = useMemo(
     () =>
-      clients.filter((c) => (complaintsByClient.get(c.client.trim().toLowerCase())?.awaiting ?? 0) > 0)
-        .length,
-    [clients, complaintsByClient],
+      clients.filter(
+        (c) =>
+          (!spendPositiveOnly || (c.spend_30d_thb ?? 0) > 0) &&
+          (complaintsByClient.get(c.client.trim().toLowerCase())?.awaiting ?? 0) > 0,
+      ).length,
+    [clients, spendPositiveOnly, complaintsByClient],
   );
 
   const counts = useMemo(
@@ -166,6 +180,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
   const hasActiveFilters =
     riskFilter !== 'all' ||
     pmFilter !== 'all' ||
+    !spendPositiveOnly ||
     paidOnly ||
     first90Only ||
     slackAwaitingOnly ||
@@ -174,6 +189,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
   const clearFilters = () => {
     onRiskFilterChange('all');
     onPmFilterChange('all');
+    setSpendPositiveOnly(true);
     setPaidOnly(false);
     setSlackAwaitingOnly(false);
     onFirst90Change(false);
@@ -307,7 +323,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Filter client, PM…"
               className="cc-input"
-              style={{ paddingLeft: 30, paddingRight: searchQuery ? 26 : 10, width: 158 }}
+              style={{ paddingLeft: 30, paddingRight: searchQuery ? 26 : 10, width: 146 }}
             />
             {searchQuery && (
               <button
@@ -365,6 +381,16 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
               Slack ({awaitingClientsCount})
             </button>
           )}
+
+          <button
+            type="button"
+            className="cc-chip"
+            data-active={spendPositiveOnly}
+            onClick={() => setSpendPositiveOnly((v) => !v)}
+            title="แสดงเฉพาะลูกค้าที่มีงบโฆษณา 30 วันมากกว่า ฿0 (คลิกเพื่อดูทั้งหมด)"
+          >
+            Spend &gt; 0
+          </button>
 
           <button
             type="button"
