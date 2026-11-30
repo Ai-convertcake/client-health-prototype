@@ -1,122 +1,136 @@
 import React from 'react';
 import { CATEGORY_META, getAlertRule } from '../config/alertRules';
-import { INK, SOURCE_BADGE, STATUS_STYLE, SURFACE, type RiskKey } from '../config/theme';
+import { avatarTone, INK, SOURCE_BADGE, STATUS_STYLE, SURFACE, type RiskKey } from '../config/theme';
+import { initialsOf } from '../utils/format';
 
-export const RiskPill: React.FC<{ level: RiskKey; compact?: boolean }> = ({ level, compact }) => {
-  const st = STATUS_STYLE[level] ?? STATUS_STYLE.yellow;
+export const RiskBadge: React.FC<{ level: RiskKey; compact?: boolean }> = ({ level, compact }) => {
+  const st = STATUS_STYLE[level];
   return (
     <span
       style={{
         display: 'inline-flex',
         alignItems: 'center',
         gap: 6,
-        padding: compact ? '3px 9px' : '4px 11px',
+        padding: compact ? '2px 8px' : '4px 10px',
         borderRadius: 999,
         fontSize: compact ? 11.5 : 12,
         fontWeight: 600,
-        lineHeight: '16px',
-        whiteSpace: 'nowrap',
         color: st.fg,
         background: st.bg,
+        whiteSpace: 'nowrap',
       }}
     >
-      <span style={{ width: 6, height: 6, borderRadius: '50%', background: st.dot, flexShrink: 0 }} />
-      {st.labelTh}
+      <span
+        style={{
+          width: 6,
+          height: 6,
+          borderRadius: '50%',
+          background: st.dot,
+          flexShrink: 0,
+        }}
+      />
+      {st.label}
     </span>
   );
 };
 
-/** Minimalist dot + human label (replaces loud pill stacks in dense lists) */
 export const RiskDotLabel: React.FC<{ level: RiskKey }> = ({ level }) => {
-  const st = STATUS_STYLE[level] ?? STATUS_STYLE.yellow;
+  const st = STATUS_STYLE[level];
   return (
     <span
       style={{
         display: 'inline-flex',
         alignItems: 'center',
         gap: 7,
-        fontSize: 12.5,
+        fontSize: 13,
         fontWeight: 600,
-        color: st.fg,
+        color: INK.primary,
         whiteSpace: 'nowrap',
       }}
     >
-      <span style={{ width: 7, height: 7, borderRadius: '50%', background: st.dot, flexShrink: 0 }} />
-      {st.labelTh}
+      <span
+        style={{
+          width: 7,
+          height: 7,
+          borderRadius: '50%',
+          background: st.dot,
+          flexShrink: 0,
+        }}
+      />
+      {st.label}
     </span>
   );
 };
 
-/** Human Thai label for an alert (no cryptic K2_FIRST90 codes on CEO surfaces) */
-export const AlertHumanBadge: React.FC<{
-  code: string;
-  severity: 'red' | 'yellow';
-  showCode?: boolean;
-}> = ({ code, severity, showCode }) => {
-  const isRed = severity === 'red';
+export const AlertHumanBadge: React.FC<{ code: string; severity: 'red' | 'yellow' }> = ({
+  code,
+  severity,
+}) => {
   const rule = getAlertRule(code);
+  const st = STATUS_STYLE[severity];
   return (
     <span
-      title={`${rule.code}: ${rule.title}`}
+      title={rule.whyItMatters}
       style={{
         display: 'inline-flex',
         alignItems: 'center',
         gap: 6,
-        padding: '3px 9px',
+        padding: '3px 10px',
         borderRadius: 999,
-        fontSize: 11.5,
+        fontSize: 12,
         fontWeight: 600,
+        color: st.fg,
+        background: st.bg,
         whiteSpace: 'nowrap',
-        color: isRed ? '#C83A40' : '#B86214',
-        background: isRed ? '#FDF2F2' : '#FEF6EC',
       }}
     >
-      <span style={{ width: 5, height: 5, borderRadius: '50%', background: isRed ? '#EB6367' : '#F2994A' }} />
-      {showCode ? rule.code : rule.shortTh}
+      <span style={{ width: 6, height: 6, borderRadius: '50%', background: st.dot, flexShrink: 0 }} />
+      {rule.shortLabel}
     </span>
   );
 };
 
-export const AlertCodeBadge = AlertHumanBadge;
-
-export const CategoryPill: React.FC<{ category: string }> = ({ category }) => {
-  const meta = CATEGORY_META[category] ?? { label: category, labelTh: category, fg: INK.secondary, bg: SURFACE.trackBg };
+/* Strictly for System / Data Health screen (never executive pages) */
+export const AlertCodeBadge: React.FC<{ code: string; severity: 'red' | 'yellow' }> = ({
+  code,
+  severity,
+}) => {
+  const st = STATUS_STYLE[severity];
   return (
     <span
+      className="cc-mono"
       style={{
         display: 'inline-flex',
         alignItems: 'center',
+        gap: 5,
         padding: '2px 8px',
-        borderRadius: 999,
+        borderRadius: 6,
         fontSize: 11.5,
-        fontWeight: 500,
-        color: meta.fg,
-        background: meta.bg,
+        fontWeight: 600,
+        color: st.fg,
+        background: st.bg,
         whiteSpace: 'nowrap',
       }}
     >
-      {meta.labelTh}
+      {code}
     </span>
   );
 };
 
-export const SourceBadge: React.FC<{ source: string | null | undefined }> = ({ source }) => {
-  const key = source || 'no_main_kpi';
-  const meta = SOURCE_BADGE[key] ?? {
-    label: key,
-    fg: INK.muted,
-    bg: SURFACE.trackBg,
-    desc: '',
+export const CategoryPill: React.FC<{ category: string }> = ({ category }) => {
+  const meta = CATEGORY_META[category] ?? {
+    label: category,
+    fg: INK.secondary,
+    bg: SURFACE.mutedBg,
   };
   return (
     <span
-      title={meta.desc}
       style={{
         display: 'inline-flex',
         alignItems: 'center',
-        padding: '2px 8px',
+        padding: '2px 9px',
         borderRadius: 999,
-        fontSize: 11,
+        fontSize: 11.5,
         fontWeight: 500,
         color: meta.fg,
         background: meta.bg,
@@ -128,97 +142,194 @@ export const SourceBadge: React.FC<{ source: string | null | undefined }> = ({ s
   );
 };
 
-/** Clean pill-capped progress bar (matches uploaded reference's sleek horizontal bars) */
-export const TargetProgressBar: React.FC<{
-  pacingPct: number | null | undefined;
-  riskLevel: RiskKey;
-}> = ({ pacingPct, riskLevel }) => {
-  if (pacingPct == null || Number.isNaN(pacingPct)) {
-    return <span style={{ fontSize: 12, color: INK.subtle }}>ยังไม่ตั้งเป้า</span>;
+export const SourceBadge: React.FC<{ source: string | null | undefined }> = ({ source }) => {
+  const key = source ?? 'missing';
+  const info = SOURCE_BADGE[key] ?? {
+    label: key,
+    fg: INK.secondary,
+    bg: SURFACE.mutedBg,
+    desc: key,
+  };
+  return (
+    <span
+      title={info.desc}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        padding: '2px 9px',
+        borderRadius: 999,
+        fontSize: 11.5,
+        fontWeight: 500,
+        color: info.fg,
+        background: info.bg,
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {info.label}
+    </span>
+  );
+};
+
+export const AvatarBadge: React.FC<{
+  name: string | null | undefined;
+  size?: number;
+  title?: string;
+  quiet?: boolean;
+}> = ({ name, size = 26, title, quiet = false }) => {
+  const tone = quiet ? { bg: '#F1F4F8', fg: '#475569' } : avatarTone(name);
+  return (
+    <span
+      title={title ?? name ?? 'Unassigned'}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: '50%',
+        background: tone.bg,
+        color: tone.fg,
+        fontSize: Math.max(10, Math.round(size * 0.39)),
+        fontWeight: 600,
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+        border: '1.5px solid #FFFFFF',
+      }}
+    >
+      {initialsOf(name)}
+    </span>
+  );
+};
+
+export const BrandMark: React.FC<{
+  name: string;
+  hasLogo?: boolean;
+  logoUrl?: string | null;
+  size?: number;
+}> = ({ name, hasLogo, logoUrl, size = 34 }) => {
+  const [imgFailed, setImgFailed] = React.useState(false);
+  const radius = Math.round(size * 0.28);
+
+  const resolvedSrc =
+    logoUrl
+      ? logoUrl.startsWith('data:') || logoUrl.startsWith('http')
+        ? logoUrl
+        : `data:image/jpeg;base64,${logoUrl}`
+      : hasLogo
+        ? `/api/clients/${encodeURIComponent(name)}/logo`
+        : null;
+
+  if (resolvedSrc && !imgFailed) {
+    return (
+      <img
+        src={resolvedSrc}
+        alt={name}
+        loading="lazy"
+        onError={() => setImgFailed(true)}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: radius,
+          objectFit: 'cover',
+          flexShrink: 0,
+          border: '1px solid #E5E8EE',
+          background: '#FFFFFF',
+          display: 'block',
+        }}
+      />
+    );
   }
-  const clamped = Math.max(0, Math.min(pacingPct, 140));
-  const widthPct = (clamped / 140) * 100;
-  const good = pacingPct >= 100;
-  const fill = good ? '#1677E5' : riskLevel === 'red' ? '#EB6367' : '#F2994A';
-  const diff = Math.abs(pacingPct - 100);
-  const gapLabel = good
-    ? diff < 1
-      ? 'ตามเป้า 100%'
-      : `ดีกว่าเป้า +${diff.toFixed(0)}%`
-    : `ต่ำกว่าเป้า -${diff.toFixed(0)}%`;
 
   return (
-    <div style={{ display: 'grid', gap: 6 }}>
-      <div
-        style={{
-          position: 'relative',
-          height: 6,
-          borderRadius: 999,
-          background: SURFACE.trackBg,
-        }}
-      >
-        <span
+    <span
+      aria-hidden="true"
+      style={{
+        width: size,
+        height: size,
+        borderRadius: radius,
+        background: '#F4F6F8',
+        color: '#334155',
+        border: '1px solid #E5E8EE',
+        fontSize: Math.max(11, Math.round(size * 0.36)),
+        fontWeight: 650,
+        letterSpacing: '-0.02em',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+        userSelect: 'none',
+      }}
+    >
+      {initialsOf(name)}
+    </span>
+  );
+};
+
+export const TargetProgressBar: React.FC<{
+  pacingPct: number | null;
+  riskLevel: RiskKey;
+  compact?: boolean;
+  quiet?: boolean;
+}> = ({ pacingPct, riskLevel, compact, quiet = false }) => {
+  if (pacingPct == null || !Number.isFinite(pacingPct)) {
+    return <span style={{ fontSize: 12, color: INK.subtle }}>No target</span>;
+  }
+  const clamped = Math.max(4, Math.min(100, pacingPct));
+  const displayPct = pacingPct > 999 ? '999%+' : `${Math.round(pacingPct)}%`;
+  const barColor =
+    pacingPct >= 100
+      ? '#10B981'
+      : riskLevel === 'red' || pacingPct < 75
+        ? '#E5484D'
+        : '#F59E0B';
+  const textColor = quiet
+    ? pacingPct >= 100
+      ? INK.primary
+      : INK.secondary
+    : pacingPct >= 100
+      ? '#047857'
+      : riskLevel === 'red' || pacingPct < 75
+        ? '#C42B30'
+        : '#B45309';
+
+  return (
+    <div style={{ display: 'grid', gap: compact ? 4 : 6, minWidth: compact ? 96 : 120 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+        <span style={{ fontSize: 12.5, fontWeight: 600, color: textColor }}>
+          {displayPct}
+        </span>
+        <span style={{ fontSize: 11.5, color: INK.subtle }}>of target</span>
+      </div>
+      <div style={{ height: quiet ? 4 : 6, borderRadius: 999, background: SURFACE.trackBg, overflow: 'hidden' }}>
+        <div
           style={{
-            position: 'absolute',
-            left: 0,
-            top: 0,
-            bottom: 0,
-            width: `${widthPct.toFixed(1)}%`,
+            height: '100%',
+            width: `${clamped}%`,
             borderRadius: 999,
-            background: fill,
-          }}
-        />
-        <span
-          title="100% Target"
-          style={{
-            position: 'absolute',
-            left: '71.4%',
-            top: -3,
-            bottom: -3,
-            width: 2,
-            background: '#111827',
-            borderRadius: 2,
-            opacity: 0.45,
+            background: barColor,
+            transition: 'width 320ms cubic-bezier(0.22, 1, 0.36, 1)',
           }}
         />
       </div>
-      <span
-        style={{
-          fontSize: 12,
-          fontWeight: 500,
-          color: good ? '#1D7A4E' : pacingPct >= 85 ? '#B86214' : '#C83A40',
-        }}
-      >
-        {gapLabel}
-      </span>
     </div>
   );
 };
 
-/** Small Circular Progress Ring (signature motif from the uploaded reference image!) */
 export const MiniRing: React.FC<{
   value: number;
   max: number;
   color: string;
   size?: number;
-}> = ({ value, max, color, size = 46 }) => {
-  const stroke = 4;
+}> = ({ value, max, color, size = 44 }) => {
+  const stroke = 3.5;
   const r = (size - stroke) / 2;
   const circ = 2 * Math.PI * r;
-  const ratio = max > 0 ? Math.min(1, value / max) : 0;
+  const ratio = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
   const offset = circ * (1 - ratio);
 
   return (
     <div style={{ position: 'relative', width: size, height: size, flexShrink: 0 }}>
       <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          fill="none"
-          stroke="#EEF0F4"
-          strokeWidth={stroke}
-        />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={SURFACE.trackBg} strokeWidth={stroke} />
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -226,9 +337,9 @@ export const MiniRing: React.FC<{
           fill="none"
           stroke={color}
           strokeWidth={stroke}
+          strokeLinecap="round"
           strokeDasharray={circ}
           strokeDashoffset={offset}
-          strokeLinecap="round"
         />
       </svg>
       <span
@@ -238,7 +349,7 @@ export const MiniRing: React.FC<{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          fontSize: 13.5,
+          fontSize: 13,
           fontWeight: 700,
           color: INK.primary,
         }}

@@ -46,10 +46,12 @@ export interface ClientHealthRow {
   worst_alert_code: string | null;
   worst_alert_days_open: number;
   risk_reasons: string[];
+  has_logo?: boolean;
 }
 
 export interface ClientListItem extends ClientHealthRow {
   sparkline: number[];
+  kpi_sparkline?: number[];
 }
 
 export interface AlertRow {

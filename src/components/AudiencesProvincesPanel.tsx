@@ -262,14 +262,14 @@ export const AudiencesProvincesPanel: React.FC<AudiencesProvincesPanelProps> = (
       </div>
 
       {/* SECTION 1: AGE × GENDER AUDIENCE BREAKDOWN */}
-      <section className="cc-hero-card" style={{ display: 'grid', gap: 18 }}>
+      <section className="cc-panel" style={{ display: 'grid', gap: 18 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: 17, fontWeight: 700, letterSpacing: '-0.01em' }}>
-              กลุ่มเป้าหมายตามอายุและเพศ (Age × Gender)
+            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' }}>
+              Age &amp; Gender Breakdown
             </h3>
             <div style={{ fontSize: 12.5, color: INK.muted, marginTop: 2 }}>
-              ย้อนหลัง {days} วัน · {METRIC_LABELS[metric]}
+              Last {days} days · {METRIC_LABELS[metric]}
             </div>
           </div>
           <strong style={{ fontSize: 16, fontWeight: 650 }}>
@@ -381,20 +381,20 @@ export const AudiencesProvincesPanel: React.FC<AudiencesProvincesPanelProps> = (
           </div>
         ) : (
           <p style={{ margin: 0, color: INK.muted, fontSize: 13 }}>
-            No demographic breakdown rows synced in <code className="cc-mono">audience_daily</code> for this client in the last {days} days.
+            No age or gender demographic data synced for this account over the last {days} days.
           </p>
         )}
       </section>
 
       {/* SECTION 2: THAILAND PROVINCES / REGIONS */}
-      <section className="cc-hero-card" style={{ display: 'grid', gap: 18 }}>
+      <section className="cc-panel" style={{ display: 'grid', gap: 18 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: 17, fontWeight: 700, letterSpacing: '-0.01em' }}>
-              ผลลัพธ์แยกตามจังหวัด ({provinces.list.length} พื้นที่)
+            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' }}>
+              Performance by Province ({provinces.list.length} regions)
             </h3>
             <div style={{ fontSize: 12.5, color: INK.muted, marginTop: 2 }}>
-              ย้อนหลัง {days} วัน · สัดส่วนกรุงเทพฯ vs ต่างจังหวัด
+              Last {days} days · Bangkok vs upcountry share
             </div>
           </div>
           {provinces.list.length > 0 && (
@@ -509,20 +509,20 @@ export const AudiencesProvincesPanel: React.FC<AudiencesProvincesPanelProps> = (
           </>
         ) : (
           <p style={{ margin: 0, color: INK.muted, fontSize: 13 }}>
-            No province/region rows synced in <code className="cc-mono">region_daily</code> for this client in the last {days} days.
+            No province or region breakdown available for this account over the last {days} days.
           </p>
         )}
       </section>
 
       {/* SECTION 3: AD SET AUDIENCE TARGETING MIX (Broad vs Interest vs Lookalike vs Retargeting) */}
-      <section className="cc-hero-card" style={{ display: 'grid', gap: 16 }}>
+      <section className="cc-panel" style={{ display: 'grid', gap: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: 17, fontWeight: 700, letterSpacing: '-0.01em' }}>
-              สัดส่วนกลุ่มเป้าหมาย Ad Set (Targeting Mix)
+            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' }}>
+              Ad Set Targeting Mix
             </h3>
             <div style={{ fontSize: 12.5, color: INK.muted, marginTop: 2 }}>
-              จำแนกกลุ่ม Broad, Interest, Lookalike และ Retargeting บน Meta Ads
+              Broad, Interest, Lookalike, and Retargeting split on Meta Ads
             </div>
           </div>
           {adsetSummary.rows.length > 0 && (
@@ -609,7 +609,7 @@ export const AudiencesProvincesPanel: React.FC<AudiencesProvincesPanelProps> = (
           </>
         ) : (
           <p style={{ margin: 0, color: INK.muted, fontSize: 13 }}>
-            No Meta targeting classification loaded in <code className="cc-mono">adset_audience</code> for this client yet (currently synced for Meta accounts accessible via MCP).
+            No Meta targeting classification has been synced for this account yet.
           </p>
         )}
       </section>

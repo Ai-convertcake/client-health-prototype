@@ -952,6 +952,7 @@ function buildHealthRow(c: SeedClient): ClientHealthRow {
     worst_alert_code: worst?.code ?? null,
     worst_alert_days_open: worst?.days_open ?? 0,
     risk_reasons: activeAlerts.length > 0 ? c.reasons : [],
+    has_logo: false,
   };
 }
 
@@ -962,6 +963,23 @@ function buildSparkline(c: SeedClient, idx: number): number[] {
     const trend = 1 + ((c.spend30 - c.spendPrev30) / Math.max(c.spendPrev30, 1)) * (d / 30) * 0.5;
     return Math.round(dailyBase * trend * (0.78 + rng() * 0.44));
   });
+}
+
+function buildKpiSparkline(c: SeedClient, idx: number): number[] {
+  const rng = seededRng(idx * 97 + 13);
+  const pts: number[] = [];
+  for (let i = 89; i >= 0; i--) {
+    const t = (89 - i) / 89;
+    const drift = c.base28 + (c.perf14 - c.base28) * t;
+    rng(); // keep RNG phase aligned with getClientDetail
+    const rolling7 = Number((drift * (0.94 + rng() * 0.12)).toFixed(2));
+    rng();
+    if (c.metric_type !== 'ROAS' && c.metric_type !== 'Cost Per') {
+      // value type uses noise already consumed above
+    }
+    pts.push(i === 0 ? c.perf14 : rolling7);
+  }
+  return pts.slice(-30);
 }
 
 function findSeed(name: string): SeedClient {
@@ -1074,6 +1092,7 @@ export const mockApi = {
     const items = SEED_CLIENTS.map((c, idx) => ({
       ...buildHealthRow(c),
       sparkline: buildSparkline(c, idx),
+      kpi_sparkline: buildKpiSparkline(c, idx),
     }));
     const q = (params?.q || '').trim().toLowerCase();
     return items

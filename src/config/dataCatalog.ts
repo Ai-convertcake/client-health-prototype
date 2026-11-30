@@ -116,7 +116,7 @@ export const DATA_CATALOG: TableDocEntry[] = [
     refreshCadence: 'Every 6 hours',
     primaryKey: '(as_of_date, tracker_row)',
     howToUse: 'Use when showing ALL KPIs for a client (Main KPI, Sub KPI, Channel Breakdown) with exact 14D vs 28D baseline deltas and 30D target pacing.',
-    exampleSql: `SELECT tracker_row, kpi_level, platform, kpi_metric, source_used, perf_30d, target_30d, pacing_30d_pct\nFROM kpi_performance_daily\nWHERE lower(client) = lower('Nara Pet Pantry')\n  AND as_of_date = (SELECT max(as_of_date) FROM kpi_performance_daily);`,
+    exampleSql: `SELECT tracker_row, kpi_level, platform, kpi_metric, source_used, perf_30d, target_30d, pacing_30d_pct\nFROM kpi_performance_daily\nWHERE lower(client) = lower('Provamed')\n  AND as_of_date = (SELECT max(as_of_date) FROM kpi_performance_daily);`,
     caveats: [
       'pacing_30d_pct is normalized so 100% = on target for BOTH higher-is-better (ROAS/Value) and lower-is-better (Cost Per) metrics.',
       'Rates are always computed as ratio of sums (SUM(spend)/SUM(value)), never average of daily ratios.',
@@ -147,7 +147,7 @@ export const DATA_CATALOG: TableDocEntry[] = [
     refreshCadence: 'Every 6 hours',
     primaryKey: '(tracker_row, day)',
     howToUse: 'Provides true daily bottom-funnel business outcomes (Portal Sales, Qualified Leads, Bookings, Customers, Marketplace GMV) without storing any customer personal data.',
-    exampleSql: `SELECT day, SUM(spend) AS spend, SUM(value) AS outcome_value\nFROM client_outcome_daily\nWHERE lower(client) = lower('Lalin Glow Lab')\n  AND day >= CURRENT_DATE - 30\nGROUP BY day ORDER BY day;`,
+    exampleSql: `SELECT day, SUM(spend) AS spend, SUM(value) AS outcome_value\nFROM client_outcome_daily\nWHERE lower(client) = lower('SleepHappy')\n  AND day >= CURRENT_DATE - 30\nGROUP BY day ORDER BY day;`,
     caveats: [
       'spend is NULL on sheets that only log outcomes (join ad_daily spend for Cost Per / ROAS).',
       'Check outcome_sync_status for clients whose Google Sheet still needs Viewer sharing with the service account.',
@@ -165,7 +165,7 @@ export const DATA_CATALOG: TableDocEntry[] = [
     howToUse: 'Shows which client Datalink sheets synced cleanly (ok) vs failed with HTTP 403 (no_access) or unsupported formula so Ops can fix sharing permissions.',
     exampleSql: `SELECT client, platform, kpi_metric, status, source_sheet_id, detail\nFROM outcome_sync_status\nWHERE status != 'ok'\nORDER BY status, client;`,
     caveats: [
-      'Share unshared sheets (Viewer) with your service account email to unlock live daily tracking.',
+      'Share unshared sheets (Viewer) with company-brain-sheets@admin-chatbot-471310.iam.gserviceaccount.com to unlock live daily tracking.',
     ],
     piiFree: true,
   },
@@ -178,7 +178,7 @@ export const DATA_CATALOG: TableDocEntry[] = [
     refreshCadence: 'Every 6 hours',
     primaryKey: '(day, client_raw, campaign_id, conversion_action)',
     howToUse: 'Used when a client’s Google Ads KPI tracks a specific conversion action (e.g. Purchase, Lead Form, Line Add) matched via conversion_action_norm.',
-    exampleSql: `SELECT day, conversion_action, SUM(conversions) AS conv, SUM(conversions_value) AS val\nFROM google_custom_conversion_daily\nWHERE lower(client) = lower('Sora Craft Market')\n  AND day >= CURRENT_DATE - 30\nGROUP BY 1, 2 ORDER BY 1 DESC;`,
+    exampleSql: `SELECT day, conversion_action, SUM(conversions) AS conv, SUM(conversions_value) AS val\nFROM google_custom_conversion_daily\nWHERE lower(client) = lower('Villa Market')\n  AND day >= CURRENT_DATE - 30\nGROUP BY 1, 2 ORDER BY 1 DESC;`,
     caveats: [
       'Contains conversions only — join spend from ad_daily (platform = google) with matching campaign filters.',
     ],
@@ -193,7 +193,7 @@ export const DATA_CATALOG: TableDocEntry[] = [
     refreshCadence: 'Every 6 hours',
     primaryKey: '(day, platform, campaign_id, account_name)',
     howToUse: 'Primary table for campaign-level spend (spend_thb), impressions, clicks, messages, leads, purchases, and flexible JSONB metrics.',
-    exampleSql: `SELECT platform, campaign_name, SUM(spend_thb) AS spend, SUM(clicks) AS clicks, SUM(purchases) AS purchases\nFROM ad_daily\nWHERE lower(client) = lower('Nara Pet Pantry') AND day >= CURRENT_DATE - 30\nGROUP BY 1, 2 ORDER BY spend DESC;`,
+    exampleSql: `SELECT platform, campaign_name, SUM(spend_thb) AS spend, SUM(clicks) AS clicks, SUM(purchases) AS purchases\nFROM ad_daily\nWHERE lower(client) = lower('Provamed') AND day >= CURRENT_DATE - 30\nGROUP BY 1, 2 ORDER BY spend DESC;`,
     caveats: [
       'NEVER sum spend from ad_daily and ad_daily_ad together (they represent the same ads at different grains).',
       'NEVER sum daily reach across multiple days (reach is non-additive).',
@@ -209,7 +209,7 @@ export const DATA_CATALOG: TableDocEntry[] = [
     refreshCadence: 'Every 6 hours',
     primaryKey: '(client, day, platform, campaign_name, ad_set, ad_name)',
     howToUse: 'Powers the slide-over Campaign › Ad Set › Ad tree drawer, Creative Cards (with Hook Rate 3s/Imp & Hold Rate ThruPlay/3s), and Creative Freshness (C3).',
-    exampleSql: `SELECT campaign_name, ad_set, ad_name, SUM(spend) AS spend, SUM(clicks) AS clicks, SUM(video_3s) AS video_3s, SUM(thruplays) AS thruplays\nFROM ad_daily_ad\nWHERE lower(client) = lower('Nara Pet Pantry') AND day >= CURRENT_DATE - 30\nGROUP BY 1, 2, 3 ORDER BY spend DESC LIMIT 20;`,
+    exampleSql: `SELECT campaign_name, ad_set, ad_name, SUM(spend) AS spend, SUM(clicks) AS clicks, SUM(video_3s) AS video_3s, SUM(thruplays) AS thruplays\nFROM ad_daily_ad\nWHERE lower(client) = lower('Provamed') AND day >= CURRENT_DATE - 30\nGROUP BY 1, 2, 3 ORDER BY spend DESC LIMIT 20;`,
     caveats: [
       'Coverage depends on ad_detail_sync status per client — never add to ad_daily totals.',
     ],
@@ -224,7 +224,7 @@ export const DATA_CATALOG: TableDocEntry[] = [
     refreshCadence: 'Every 6 hours',
     primaryKey: '(client, day, platform, age, gender)',
     howToUse: 'Powers the Client Detail -> Audiences & Provinces tab Age × Gender heatmap and gender split bars.',
-    exampleSql: `SELECT age, gender, SUM(messages) AS msgs, SUM(purchases) AS purchases, SUM(link_clicks) AS clicks\nFROM audience_daily\nWHERE lower(client) = lower('Nara Pet Pantry') AND day >= CURRENT_DATE - 30\nGROUP BY 1, 2 ORDER BY msgs DESC;`,
+    exampleSql: `SELECT age, gender, SUM(messages) AS msgs, SUM(purchases) AS purchases, SUM(link_clicks) AS clicks\nFROM audience_daily\nWHERE lower(client) = lower('Provamed') AND day >= CURRENT_DATE - 30\nGROUP BY 1, 2 ORDER BY msgs DESC;`,
     caveats: [
       'Stores result counts (link_clicks, messages, leads, purchases, video_views, thruplays) — does not store spend.',
     ],
@@ -239,7 +239,7 @@ export const DATA_CATALOG: TableDocEntry[] = [
     refreshCadence: 'Every 6 hours',
     primaryKey: '(client, day, platform, region)',
     howToUse: 'Powers the Client Detail -> Audiences & Provinces tab (Bangkok vs Upcountry split, top 12 province bars, and searchable regional table).',
-    exampleSql: `SELECT region, SUM(impressions) AS imp, SUM(link_clicks) AS clicks, SUM(messages) AS msgs, SUM(purchases) AS purchases\nFROM region_daily\nWHERE lower(client) = lower('Nara Pet Pantry') AND day >= CURRENT_DATE - 30\nGROUP BY 1 ORDER BY msgs DESC, imp DESC LIMIT 20;`,
+    exampleSql: `SELECT region, SUM(impressions) AS imp, SUM(link_clicks) AS clicks, SUM(messages) AS msgs, SUM(purchases) AS purchases\nFROM region_daily\nWHERE lower(client) = lower('Provamed') AND day >= CURRENT_DATE - 30\nGROUP BY 1 ORDER BY msgs DESC, imp DESC LIMIT 20;`,
     caveats: [
       'Region names come directly from the ad platform (Bangkok / Thai provinces).',
     ],
@@ -254,7 +254,7 @@ export const DATA_CATALOG: TableDocEntry[] = [
     refreshCadence: 'Periodic sync (Meta accounts accessible via MCP)',
     primaryKey: '(client, adset_id)',
     howToUse: 'Classifies Meta ad sets into Broad, Interest, Lookalike, Retargeting, or Mixed with interest count and lifetime spend.',
-    exampleSql: `SELECT audience_type, COUNT(*) AS adsets, SUM(lifetime_spend) AS spend\nFROM adset_audience\nWHERE lower(client) = lower('Nara Pet Pantry')\nGROUP BY 1 ORDER BY spend DESC;`,
+    exampleSql: `SELECT audience_type, COUNT(*) AS adsets, SUM(lifetime_spend) AS spend\nFROM adset_audience\nWHERE lower(client) = lower('Provamed')\nGROUP BY 1 ORDER BY spend DESC;`,
     caveats: [
       'Available for clients whose Meta ad accounts are connected to the Social Media MCP.',
     ],
@@ -284,7 +284,7 @@ export const DATA_CATALOG: TableDocEntry[] = [
     refreshCadence: 'Incremental tagging job',
     primaryKey: '(client, platform, ad_name)',
     howToUse: 'Powers the 5×5 Awareness Stage × Creative Pillar Coverage Matrix and trait chips inside Client Detail -> Creatives.',
-    exampleSql: `SELECT stage, pillar, COUNT(*) AS ads\nFROM creative_tag\nWHERE lower(client) = lower('Nara Pet Pantry')\nGROUP BY 1, 2 ORDER BY ads DESC;`,
+    exampleSql: `SELECT stage, pillar, COUNT(*) AS ads\nFROM creative_tag\nWHERE lower(client) = lower('Provamed')\nGROUP BY 1, 2 ORDER BY ads DESC;`,
     caveats: [
       'Stages: unaware, problem_aware, solution_aware, product_aware, most_aware. Pillars: educational, ugc, testimonial, product, promo.',
     ],
@@ -299,7 +299,7 @@ export const DATA_CATALOG: TableDocEntry[] = [
     refreshCadence: 'Incremental sync',
     primaryKey: '(client, ad_id)',
     howToUse: 'Displays the actual ad headline, primary text body, and call-to-action inside the expandable creative cards.',
-    exampleSql: `SELECT ad_name, title, cta, left(body, 100) AS snippet\nFROM creative_copy\nWHERE lower(client) = lower('Nara Pet Pantry')\nLIMIT 10;`,
+    exampleSql: `SELECT ad_name, title, cta, left(body, 100) AS snippet\nFROM creative_copy\nWHERE lower(client) = lower('Provamed')\nLIMIT 10;`,
     caveats: [
       'Public ad copy only — never contains customer PII.',
     ],
@@ -329,7 +329,7 @@ export const DATA_CATALOG: TableDocEntry[] = [
     refreshCadence: 'Every 6 hours',
     primaryKey: '(group_name, day)',
     howToUse: 'Separates client_messages (Client*:) from staff_messages (Convertcake Team*:) so we can detect unanswered client threads and prolonged client silence.',
-    exampleSql: `SELECT day, SUM(client_messages) AS client_msgs, SUM(staff_messages) AS staff_msgs\nFROM line_activity_daily\nWHERE lower(client) = lower('Nara Pet Pantry') AND day >= CURRENT_DATE - 30\nGROUP BY day ORDER BY day DESC;`,
+    exampleSql: `SELECT day, SUM(client_messages) AS client_msgs, SUM(staff_messages) AS staff_msgs\nFROM line_activity_daily\nWHERE lower(client) = lower('Provamed') AND day >= CURRENT_DATE - 30\nGROUP BY day ORDER BY day DESC;`,
     caveats: [
       'Zero raw chat content is stored here — aggregate daily counts only.',
     ],
@@ -354,7 +354,7 @@ export const DATA_CATALOG: TableDocEntry[] = [
     table: 'slack_sentiment_watch',
     layer: 'Client Signals',
     title: 'Slack #team-updates Complaint Summaries & Quotes',
-    upstreamSource: 'Slack #team-updates (C000DEMO001) Nexus BOT Sentiment Watch posts (LINE & Meeting Alerts)',
+    upstreamSource: 'Slack #team-updates (C0126BTMW80) Nexus BOT Sentiment Watch posts (LINE & Meeting Alerts)',
     syncScript: 'company-brain/tools/sync_slack_sentiment.py',
     refreshCadence: 'Every 6 hours (read-only SLACK_READ_TOKEN)',
     primaryKey: '(post_ts, client_raw, source_type)',
@@ -404,7 +404,7 @@ export const DATA_CATALOG: TableDocEntry[] = [
     refreshCadence: 'Every 6 hours',
     primaryKey: '(brand, page_id, day, dimension, label)',
     howToUse: 'Powers Client Detail -> Messages & Leads tab: sales funnel (lead_stage), lead_quality (genuine/low_quality/spam), price_given, reply_time vs reply_bought close rate, objections/drop-off blockers, buying_signal_group, and customer concerns.',
-    exampleSql: `SELECT dimension, label, SUM(conversations) AS conv_30d\nFROM lead_crm_daily\nWHERE lower(client) = lower('Lalin Glow Lab') AND day >= CURRENT_DATE - 30\nGROUP BY 1, 2 ORDER BY 1, conv_30d DESC;`,
+    exampleSql: `SELECT dimension, label, SUM(conversations) AS conv_30d\nFROM lead_crm_daily\nWHERE lower(client) = lower('SleepHappy') AND day >= CURRENT_DATE - 30\nGROUP BY 1, 2 ORDER BY 1, conv_30d DESC;`,
     caveats: [
       'Strictly PII-free counts — no lead names, phone numbers, or conversation transcripts.',
     ],
@@ -434,7 +434,7 @@ export const DATA_CATALOG: TableDocEntry[] = [
     refreshCadence: 'Every 6 hours',
     primaryKey: '(month, sheet_row)',
     howToUse: 'Drives K1_CHURN (2+ missed KPI months in 3 months = 3.4× churn risk) and shows each client’s 6-month pass/miss track record.',
-    exampleSql: `SELECT to_char(month, 'YYYY-MM') AS mo, category, kpi_met\nFROM kpi_met_month\nWHERE lower(client) = lower('Nara Pet Pantry')\nORDER BY month DESC;`,
+    exampleSql: `SELECT to_char(month, 'YYYY-MM') AS mo, category, kpi_met\nFROM kpi_met_month\nWHERE lower(client) = lower('Provamed')\nORDER BY month DESC;`,
     caveats: [
       'kpi_met is a boolean (true/false), not text.',
     ],

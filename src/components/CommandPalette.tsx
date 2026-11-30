@@ -1,10 +1,17 @@
 import React, { useEffect } from 'react';
 import { Command } from 'cmdk';
-import { ArrowRight, Database, LayoutDashboard, MessageSquareWarning, Users } from 'lucide-react';
+import {
+  Activity,
+  ArrowRight,
+  LayoutDashboard,
+  MessageSquareWarning,
+  Server,
+  Users,
+} from 'lucide-react';
 import { INK, STATUS_STYLE } from '../config/theme';
 import type { ClientListItem } from '../types';
 import { fmtThb } from '../utils/format';
-import type { NavTab } from './Header';
+import type { NavTab } from './WorkspaceShell';
 
 interface CommandPaletteProps {
   open: boolean;
@@ -36,64 +43,76 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   }, [open, onOpenChange]);
 
   return (
-    <Command.Dialog open={open} onOpenChange={onOpenChange} label="ค้นหาลูกค้าหรือเมนู">
-      <Command.Input placeholder="พิมพ์ชื่อลูกค้า, PM, อุตสาหกรรม หรือเมนู…" />
+    <Command.Dialog open={open} onOpenChange={onOpenChange} label="Search clients or views">
+      <Command.Input placeholder="Search client name, PM, industry, or KPI…" />
       <Command.List>
-        <Command.Empty>ไม่พบลูกค้าหรือเมนูที่ตรงกับคำค้นหา</Command.Empty>
+        <Command.Empty>No matching clients or sections found.</Command.Empty>
 
-        <Command.Group heading="เมนูหลัก">
-          <Command.Item
-            onSelect={() => {
-              onSelectTab('overview');
-              onOpenChange(false);
-            }}
-          >
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
-              <LayoutDashboard size={15} strokeWidth={1.75} />
-              ภาพรวมผู้บริหาร (Overview)
-            </span>
-            <ArrowRight size={13} style={{ color: INK.subtle }} />
-          </Command.Item>
+        <Command.Group heading="Workspace">
           <Command.Item
             onSelect={() => {
               onSelectTab('clients');
               onOpenChange(false);
             }}
           >
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
-              <Users size={15} strokeWidth={1.75} />
-              รายชื่อลูกค้าทั้งหมด ({clients.length})
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+              <Users size={15} strokeWidth={1.8} />
+              All Clients — Home ({clients.length})
             </span>
             <ArrowRight size={13} style={{ color: INK.subtle }} />
           </Command.Item>
           <Command.Item
             onSelect={() => {
-              onSelectTab('cases');
+              onSelectTab('overview');
               onOpenChange(false);
             }}
           >
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
-              <MessageSquareWarning size={15} strokeWidth={1.75} />
-              เคสลูกค้า คอมเมนต์ Slack และแจ้งเตือน
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+              <LayoutDashboard size={15} strokeWidth={1.8} />
+              Executive Overview
             </span>
             <ArrowRight size={13} style={{ color: INK.subtle }} />
           </Command.Item>
           <Command.Item
             onSelect={() => {
-              onSelectTab('directory');
+              onSelectTab('complaints');
               onOpenChange(false);
             }}
           >
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
-              <Database size={15} strokeWidth={1.75} />
-              Data Directory (แหล่งข้อมูลและตาราง Postgres)
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+              <MessageSquareWarning size={15} strokeWidth={1.8} />
+              Complaints & Team Actions
+            </span>
+            <ArrowRight size={13} style={{ color: INK.subtle }} />
+          </Command.Item>
+          <Command.Item
+            onSelect={() => {
+              onSelectTab('team');
+              onOpenChange(false);
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+              <Activity size={15} strokeWidth={1.8} />
+              PM Team Load
+            </span>
+            <ArrowRight size={13} style={{ color: INK.subtle }} />
+          </Command.Item>
+          <Command.Item
+            onSelect={() => {
+              onSelectTab('system');
+              onOpenChange(false);
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+              <Server size={15} strokeWidth={1.8} />
+              System & Data Health (Dev / Ops)
             </span>
             <ArrowRight size={13} style={{ color: INK.subtle }} />
           </Command.Item>
         </Command.Group>
 
         {clients.length > 0 && (
-          <Command.Group heading={`ลูกค้าทั้งหมด (${clients.length})`}>
+          <Command.Group heading={`Active Clients (${clients.length})`}>
             {clients.map((c) => {
               const st = STATUS_STYLE[c.risk_level];
               return (
@@ -105,7 +124,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     onOpenChange(false);
                   }}
                 >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
                     <span
                       style={{
                         width: 7,
@@ -115,13 +134,20 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         flexShrink: 0,
                       }}
                     />
-                    <span style={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <span
+                      style={{
+                        fontWeight: 500,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
                       {c.client}
                     </span>
-                    {c.pm && <span style={{ fontSize: 12, color: INK.subtle }}>· PM {c.pm}</span>}
+                    {c.pm && <span style={{ fontSize: 12, color: INK.subtle }}>· {c.pm}</span>}
                   </span>
                   <span style={{ fontSize: 12, color: INK.muted, whiteSpace: 'nowrap' }}>
-                    {c.spend_30d_thb ? fmtThb(c.spend_30d_thb, true) : st.labelTh}
+                    {c.spend_30d_thb ? fmtThb(c.spend_30d_thb, true) : st.label}
                   </span>
                 </Command.Item>
               );

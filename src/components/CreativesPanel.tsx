@@ -190,14 +190,14 @@ export const CreativesPanel: React.FC<CreativesPanelProps> = ({ clientName }) =>
 
       {/* Stage × Pillar Coverage Matrix (when AI tags exist) */}
       {(data?.tagged_ads ?? 0) > 0 && (
-        <section className="cc-hero-card" style={{ display: 'grid', gap: 14 }}>
+        <section className="cc-panel" style={{ display: 'grid', gap: 14 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
             <div>
-              <h3 style={{ margin: 0, fontSize: 17, fontWeight: 700, letterSpacing: '-0.01em' }}>
-                ตารางความครอบคลุมชิ้นงาน (Buyer Stage × Pillar)
+              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' }}>
+                Creative Coverage Matrix (Buyer Stage × Pillar)
               </h3>
               <div style={{ fontSize: 12.5, color: INK.muted, marginTop: 2 }}>
-                ติดแท็ก AI แล้ว {data?.tagged_ads} จาก {data?.total_ads} ชิ้นงาน · คลิกช่องใดก็ได้เพื่อกรองดูชิ้นงาน
+                {data?.tagged_ads} of {data?.total_ads} creatives classified · Click any cell to filter
               </div>
             </div>
           </div>
@@ -275,16 +275,16 @@ export const CreativesPanel: React.FC<CreativesPanelProps> = ({ clientName }) =>
       {/* Summary Strip */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13, color: INK.muted, flexWrap: 'wrap', gap: 8 }}>
         <span>
-          แสดง <strong style={{ color: INK.primary }}>{filtered.length}</strong> จาก {data?.total_ads ?? 0} ชิ้นงาน ·{' '}
-          มีภาพตัวอย่าง {data?.thumb_ads ?? 0} ชิ้น · ติดแท็ก AI {data?.tagged_ads ?? 0} ชิ้น
+          Showing <strong style={{ color: INK.primary }}>{filtered.length}</strong> of {data?.total_ads ?? 0} creatives ·{' '}
+          {data?.thumb_ads ?? 0} with previews · {data?.tagged_ads ?? 0} AI-tagged
         </span>
-        <span>งบชิ้นงานรวม ({days} วัน): <strong style={{ color: INK.primary }}>{fmtThb(totalSpend)}</strong></span>
+        <span>Total creative spend ({days}D): <strong style={{ color: INK.primary }}>{fmtThb(totalSpend)}</strong></span>
       </div>
 
       {/* Empty State */}
       {filtered.length === 0 ? (
-        <section className="cc-card" style={{ padding: 24, color: INK.muted, fontSize: 13.5 }}>
-          No creatives found in <code className="cc-mono">ad_daily_ad</code> for this filter / timeframe.
+        <section className="cc-panel" style={{ padding: 28, color: INK.muted, fontSize: 13.5, textAlign: 'center' }}>
+          No creative performance records found for this filter or timeframe.
         </section>
       ) : view === 'gallery' ? (
         /* Creative Cards Gallery */

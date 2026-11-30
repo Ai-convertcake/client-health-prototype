@@ -150,7 +150,7 @@ export const MessagesPanel: React.FC<MessagesPanelProps> = ({ clientName }) => {
   const lineStaffSum = lineDaily.reduce((a, d) => a + d.staff_messages, 0);
 
   const funnelSteps = [
-    { label: 'Ad Messages', value: data?.total_ad_messages ?? 0, sub: 'Paid platforms (ad_daily)' },
+    { label: 'Ad Messages', value: data?.total_ad_messages ?? 0, sub: 'Paid ad platforms' },
     { label: 'LeadCRM Chats', value: parsed.totalCrmChats, sub: 'Tracked inbox threads' },
     { label: 'Genuine Leads', value: parsed.genuine, sub: parsed.qualityTot > 0 ? `${((parsed.genuine / parsed.qualityTot) * 100).toFixed(0)}% genuine` : '—' },
     { label: 'Price Quoted', value: parsed.priceGiven, sub: parsed.totalCrmChats > 0 ? `${((parsed.priceGiven / parsed.totalCrmChats) * 100).toFixed(0)}% of chats` : '—' },
@@ -172,12 +172,12 @@ export const MessagesPanel: React.FC<MessagesPanelProps> = ({ clientName }) => {
           ))}
         </div>
         <span style={{ fontSize: 12.5, color: INK.muted }}>
-          รวมข้อมูลแชทโฆษณา, LeadCRM, ฟอร์ม และกลุ่ม LINE (ไม่เก็บข้อมูลส่วนบุคคล)
+          Aggregated ad messages, LeadCRM qualification, lead forms, and LINE counts (PII-free)
         </span>
       </div>
 
       {/* SECTION 1: MESSAGE FUNNEL & LEAD QUALITY */}
-      <section className="cc-hero-card" style={{ display: 'grid', gap: 18 }}>
+      <section className="cc-panel" style={{ display: 'grid', gap: 18 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
           <div>
             <h3 style={{ margin: 0, fontSize: 18, fontWeight: 650, letterSpacing: '-0.3px' }}>
@@ -333,14 +333,13 @@ export const MessagesPanel: React.FC<MessagesPanelProps> = ({ clientName }) => {
 
       {/* SECTION 2: ADMIN REPLY SPEED vs % BOUGHT */}
       {parsed.replyRows.length > 0 && (
-        <section className="cc-hero-card" style={{ display: 'grid', gap: 14 }}>
+        <section className="cc-panel" style={{ display: 'grid', gap: 14 }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: 18, fontWeight: 650, letterSpacing: '-0.3px' }}>
-              Admin Reply Time vs. % Bought
+            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' }}>
+              Admin Reply Time vs. Close Rate
             </h3>
             <div style={{ fontSize: 12.5, color: INK.muted, marginTop: 2 }}>
-              Proves whether slow inbox responses are leaking paid ad conversions · Source:{' '}
-              <code className="cc-mono">lead_crm_daily (reply_time / reply_bought)</code>
+              Shows whether slow inbox responses are leaking paid ad conversions
             </div>
           </div>
 
@@ -407,11 +406,11 @@ export const MessagesPanel: React.FC<MessagesPanelProps> = ({ clientName }) => {
           {/* Blockers / Where chats go quiet */}
           <section className="cc-card" style={{ padding: '18px 20px', display: 'grid', gap: 12 }}>
             <div>
-              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>
-                Top Objections & Where Chats Go Quiet
+              <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700 }}>
+                Top Objections &amp; Drop-off Reasons
               </h3>
               <div style={{ fontSize: 12, color: INK.muted, marginTop: 2 }}>
-                blocker & blocker_bought ({days}D)
+                Last {days} days · where inbox conversations stall
               </div>
             </div>
             {parsed.blockers.length > 0 ? (
@@ -452,8 +451,8 @@ export const MessagesPanel: React.FC<MessagesPanelProps> = ({ clientName }) => {
           <div style={{ display: 'grid', gap: 20 }}>
             <section className="cc-card" style={{ padding: '18px 20px', display: 'grid', gap: 12 }}>
               <div>
-                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>Buying Signal Breakdown</h3>
-                <div style={{ fontSize: 12, color: INK.muted, marginTop: 2 }}>buying_signal_group ({days}D)</div>
+                <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700 }}>Buying Signal Breakdown</h3>
+                <div style={{ fontSize: 12, color: INK.muted, marginTop: 2 }}>Last {days} days</div>
               </div>
               <div style={{ display: 'grid', gap: 7 }}>
                 {parsed.buyingSignals.map((s) => (
@@ -470,8 +469,8 @@ export const MessagesPanel: React.FC<MessagesPanelProps> = ({ clientName }) => {
 
             <section className="cc-card" style={{ padding: '18px 20px', display: 'grid', gap: 12 }}>
               <div>
-                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>Top Customer Topics & Questions</h3>
-                <div style={{ fontSize: 12, color: INK.muted, marginTop: 2 }}>concern ({days}D)</div>
+                <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700 }}>Top Customer Topics &amp; Questions</h3>
+                <div style={{ fontSize: 12, color: INK.muted, marginTop: 2 }}>Last {days} days</div>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
                 {parsed.concerns.map((c) => (
@@ -577,9 +576,9 @@ export const MessagesPanel: React.FC<MessagesPanelProps> = ({ clientName }) => {
         {(data?.forms.length ?? 0) > 0 && (
           <section className="cc-card" style={{ padding: '18px 20px', display: 'grid', gap: 12 }}>
             <div>
-              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>Lead Form Submissions ({days}D)</h3>
+              <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700 }}>Lead Form Submissions ({days}D)</h3>
               <div style={{ fontSize: 12, color: INK.muted, marginTop: 2 }}>
-                form_submit_daily · {fmtNum(data?.total_form_submissions ?? 0)} total
+                {fmtNum(data?.total_form_submissions ?? 0)} total form submissions
               </div>
             </div>
             <div style={{ display: 'grid', gap: 8 }}>

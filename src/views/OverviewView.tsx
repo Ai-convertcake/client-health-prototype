@@ -1,30 +1,39 @@
 import React, { useMemo, useState } from 'react';
-import NumberFlow from '@number-flow/react';
 import {
+  AlertTriangle,
   ArrowRight,
   Check,
+  CheckCircle2,
   ChevronRight,
+  Clock,
   Copy,
+  MessageSquare,
   TrendingDown,
   TrendingUp,
+  Video,
 } from 'lucide-react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { toast } from 'sonner';
 import { api } from '../api';
-import { MiniRing } from '../components/StatusPill';
+import { Sparkline } from '../components/Sparkline';
+import { AvatarBadge, BrandMark, MiniRing, TargetProgressBar } from '../components/StatusPill';
 import { getAlertRule } from '../config/alertRules';
 import { BRAND, INK, STATUS_STYLE, SURFACE } from '../config/theme';
-import type { ClientListItem, OverviewResponse } from '../types';
+import type { ClientListItem, ComplaintsFeedResponse, OverviewResponse } from '../types';
 import { fmtKpiValue, fmtShortDate, fmtThb } from '../utils/format';
 import { buildSlackDigest } from '../utils/slackDigest';
 
 interface OverviewViewProps {
   data: OverviewResponse;
   clients: ClientListItem[] | null;
+  complaints: ComplaintsFeedResponse | null;
+  actor: string;
   onOpenClient: (client: string) => void;
   onFilterByPm: (pm: string) => void;
   onFilterByRisk: (risk: 'all' | 'red' | 'yellow' | 'green') => void;
-  onGoCases: (subtab?: 'complaints' | 'alerts', category?: string) => void;
+  onFilterFirst90: () => void;
+  onGoComplaints: (subtab?: 'complaints' | 'alerts' | 'notes', awaitingOnly?: boolean) => void;
+  onGoTeam: () => void;
 }
 
 interface DonutDatum {
@@ -37,15 +46,30 @@ interface DonutDatum {
 
 const RADIAN = Math.PI / 180;
 
+function greetingByHour(): string {
+  const hr = new Date().getHours();
+  if (hr < 12) return 'Good morning';
+  if (hr < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
+function cleanQuote(raw: string | null): string {
+  if (!raw) return '';
+  return raw
+    .replace(/:[a-z0-9_+-]+:/gi, '')
+    .replace(/^["“”'\s]+|["“”'\s]+$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 function renderFloatingPctBubble(props: {
   cx?: number;
   cy?: number;
   midAngle?: number;
-  innerRadius?: number;
   outerRadius?: number;
   percent?: number;
 }) {
-  const { cx = 0, cy = 0, midAngle = 0, outerRadius = 80, percent = 0 } = props;
+  const { cx = 0, cy = 0, midAngle = 0, outerRadius = 82, percent = 0 } = props;
   if (percent < 0.04) return null;
   const radius = outerRadius - 2;
   const x = cx + radius * Math.cos(-midAngle * RADIAN);
@@ -53,15 +77,15 @@ function renderFloatingPctBubble(props: {
   const label = `${Math.round(percent * 100)}%`;
 
   return (
-    <g filter="url(#cc-bubble-shadow)" style={{ pointerEvents: 'none' }}>
-      <circle cx={x} cy={y} r={20} fill="#FFFFFF" />
+    <g filter="url(#cc-donut-bubble)" style={{ pointerEvents: 'none' }}>
+      <circle cx={x} cy={y} r={19} fill="#FFFFFF" />
       <text
         x={x}
         y={y}
         textAnchor="middle"
         dominantBaseline="central"
-        fill="#111827"
-        fontSize={12}
+        fill="#0F172A"
+        fontSize={11.5}
         fontWeight={700}
       >
         {label}
@@ -73,10 +97,14 @@ function renderFloatingPctBubble(props: {
 export const OverviewView: React.FC<OverviewViewProps> = ({
   data,
   clients,
+  complaints,
+  actor,
   onOpenClient,
   onFilterByPm,
   onFilterByRisk,
-  onGoCases,
+  onFilterFirst90,
+  onGoComplaints,
+  onGoTeam,
 }) => {
   const [copiedDigest, setCopiedDigest] = useState(false);
   const [portfolioScope, setPortfolioScope] = useState<'all' | 'paid'>('all');
@@ -84,10 +112,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const scopedCounts = useMemo(() => {
     if (portfolioScope === 'paid' && clients && clients.length > 0) {
       const paid = clients.filter((c) => c.is_paid_media);
-      const red = paid.filter((c) => c.risk_level === 'red').length;
-      const yellow = paid.filter((c) => c.risk_level === 'yellow').length;
-      const green = paid.filter((c) => c.risk_level === 'green').length;
-      return { total: paid.length, red, yellow, green };
+      return {
+        total: paid.length,
+        red: paid.filter((c) => c.risk_level === 'red').length,
+        yellow: paid.filter((c) => c.risk_level === 'yellow').length,
+        green: paid.filter((c) => c.risk_level === 'green').length,
+      };
     }
     return {
       total: data.total_active,
@@ -99,70 +129,102 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   const donutData: DonutDatum[] = useMemo(() => {
     const t = Math.max(1, scopedCounts.total);
-    const raw: DonutDatum[] = [
+    return [
       {
-        key: 'green',
-        name: 'ปกติ (On Track)',
+        key: 'green' as const,
+        name: 'On Track',
         value: scopedCounts.green,
         pct: Math.round((scopedCounts.green / t) * 100),
-        color: '#1677E5',
+        color: '#1D5BF5',
       },
       {
-        key: 'yellow',
-        name: 'เฝ้าระวัง (Watch)',
+        key: 'yellow' as const,
+        name: 'Watch',
         value: scopedCounts.yellow,
         pct: Math.round((scopedCounts.yellow / t) * 100),
-        color: '#F2994A',
+        color: '#F59E0B',
       },
       {
-        key: 'red',
-        name: 'ต้องดูแลด่วน (Critical)',
+        key: 'red' as const,
+        name: 'Critical',
         value: scopedCounts.red,
         pct: Math.round((scopedCounts.red / t) * 100),
-        color: '#EB6367',
+        color: '#E5484D',
       },
-    ];
-    return raw.filter((d) => d.value > 0);
+    ].filter((d) => d.value > 0);
   }, [scopedCounts]);
 
-  const spendComparison = useMemo(() => {
+  const spendStats = useMemo(() => {
     const current = data.total_spend_30d_thb;
     let prev = 0;
+    const aggSpark: number[] = [];
     if (clients && clients.length > 0) {
       for (const c of clients) {
         if (c.spend_prev30d_thb && c.spend_prev30d_thb > 0) prev += c.spend_prev30d_thb;
+        c.sparkline.forEach((v, i) => {
+          aggSpark[i] = (aggSpark[i] || 0) + v;
+        });
       }
     }
-    const hasPrev = prev > 0;
-    const deltaPct = hasPrev ? ((current - prev) / prev) * 100 : null;
-    const maxBar = Math.max(current, prev, 1);
-    return {
-      current,
-      prev,
-      hasPrev,
-      deltaPct,
-      currentPct: Math.max(8, Math.round((current / maxBar) * 100)),
-      prevPct: hasPrev ? Math.max(8, Math.round((prev / maxBar) * 100)) : 0,
-    };
+    const deltaPct = prev > 0 ? ((current - prev) / prev) * 100 : null;
+    return { current, prev, deltaPct, spark: aggSpark };
   }, [clients, data.total_spend_30d_thb]);
+
+  const prioritizedComplaints = useMemo(() => {
+    const items = complaints?.items ?? [];
+    const sorted = [...items].sort((a, b) => {
+      if (a.team_replied !== b.team_replied) return a.team_replied ? 1 : -1;
+      if (a.severity !== b.severity) return a.severity === 'red' ? -1 : 1;
+      return b.post_date.localeCompare(a.post_date);
+    });
+    const seen = new Set<string>();
+    const unique: typeof sorted = [];
+    for (const item of sorted) {
+      const key = (item.client || item.client_raw).toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      unique.push(item);
+      if (unique.length >= 6) break;
+    }
+    return unique;
+  }, [complaints]);
+
+  const awaitingReplies = complaints?.awaiting_reply_count ?? 0;
+
+  const focusSummary = useMemo(() => {
+    const parts: string[] = [];
+    if (awaitingReplies > 0) {
+      parts.push(`มี ${awaitingReplies} เคสลูกค้าที่รอทีมตอบกลับใน Slack`);
+    }
+    if (data.red_count > 0) {
+      parts.push(`${data.red_count} รายอยู่ในกลุ่มวิกฤตที่ต้องรีบตรวจสอบ`);
+    }
+    if (data.first_90_at_risk > 0) {
+      parts.push(`${data.first_90_at_risk} รายมีความเสี่ยงในช่วง 90 วันแรก`);
+    }
+    if (parts.length === 0) {
+      return 'บัญชีลูกค้าและเธรดแชทใน Slack ทั้งหมดอยู่ในสถานะปกติ';
+    }
+    return parts.join(' · ');
+  }, [awaitingReplies, data.red_count, data.first_90_at_risk]);
 
   const handleCopyDigest = async () => {
     try {
       const openAlerts = await api.listAlerts({ status: 'open', severity: 'red' });
-      const text = buildSlackDigest(data, openAlerts);
+      const text = buildSlackDigest(data, openAlerts, complaints);
       await navigator.clipboard?.writeText(text);
     } catch {
-      const text = buildSlackDigest(data);
+      const text = buildSlackDigest(data, undefined, complaints);
       await navigator.clipboard?.writeText(text).catch(() => {});
     }
     setCopiedDigest(true);
-    toast.success('คัดลอกสรุปรายวันสำหรับ Slack แล้ว');
+    toast.success('Executive Slack digest copied to clipboard');
     setTimeout(() => setCopiedDigest(false), 2200);
   };
 
   return (
     <div style={{ display: 'grid', gap: 24 }}>
-      {/* Clean Executive Header */}
+      {/* Greeting Header */}
       <div
         style={{
           display: 'flex',
@@ -176,17 +238,17 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <h1
             style={{
               margin: 0,
-              fontSize: 26,
+              fontSize: 28,
               fontWeight: 700,
               letterSpacing: '-0.03em',
-              lineHeight: 1.2,
+              lineHeight: 1.18,
               color: INK.primary,
             }}
           >
-            ภาพรวมสุขภาพลูกค้า
+            {greetingByHour()}, {actor}
           </h1>
-          <p style={{ margin: '6px 0 0', fontSize: 13.5, color: INK.muted }}>
-            ลูกค้าที่ดูแลทั้งหมด {data.total_active} ราย ({data.paid_media_count} Paid Media) · อัปเดตข้อมูลล่าสุด{' '}
+          <p style={{ margin: '6px 0 0', fontSize: 14, color: INK.muted }}>
+            ดูแลลูกค้าทั้งหมด {data.total_active} ราย (Paid Media {data.paid_media_count} ราย) · อัปเดตข้อมูลล่าสุด{' '}
             {fmtShortDate(data.as_of_date)}
           </p>
         </div>
@@ -194,36 +256,242 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         <button type="button" className="cc-btn" onClick={handleCopyDigest}>
           {copiedDigest ? (
             <>
-              <Check size={15} strokeWidth={2} style={{ color: '#22A565' }} />
-              คัดลอกแล้ว
+              <Check size={15} strokeWidth={2} style={{ color: '#047857' }} />
+              Digest Copied
             </>
           ) : (
             <>
-              <Copy size={14} strokeWidth={1.8} />
-              คัดลอกสรุป Slack
+              <Copy size={14} strokeWidth={1.85} />
+              Copy Slack Digest
             </>
           )}
         </button>
       </div>
 
-      {/* Reference-inspired Asymmetric Bento Grid */}
-      <div
+      {/* Single Calm Focus Banner (Noteflow-inspired Focal Point) */}
+      <section
+        className="cc-card"
         style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
-          gap: 20,
-          alignItems: 'stretch',
+          padding: '16px 22px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 16,
+          flexWrap: 'wrap',
         }}
       >
-        {/* Card 1 (Left): Portfolio Health Donut + MiniRing Breakdown (Approval Ratio motif) */}
-        <section
-          className="cc-hero-card"
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
+          <span
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 12,
+              background: awaitingReplies > 0 || data.red_count > 0 ? '#FEF2F2' : '#ECFDF5',
+              color: awaitingReplies > 0 || data.red_count > 0 ? '#C42B30' : '#047857',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            {awaitingReplies > 0 || data.red_count > 0 ? (
+              <AlertTriangle size={18} strokeWidth={2} />
+            ) : (
+              <CheckCircle2 size={18} strokeWidth={2} />
+            )}
+          </span>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 14, fontWeight: 600, color: INK.primary }}>
+              Today&apos;s Priority Focus
+            </div>
+            <div style={{ fontSize: 13.5, color: INK.secondary, marginTop: 2 }}>{focusSummary}</div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          className="cc-btn cc-btn-primary"
+          onClick={() =>
+            awaitingReplies > 0
+              ? onGoComplaints('complaints', true)
+              : onFilterByRisk('red')
+          }
+        >
+          {awaitingReplies > 0 ? 'Review Unanswered Complaints' : 'Review Critical Accounts'}
+          <ArrowRight size={15} strokeWidth={2} />
+        </button>
+      </section>
+
+      {/* Row 1: 4 Executive KPI Cards (ref-full-layout rhythm) */}
+      <div className="grid-4">
+        <button
+          type="button"
+          onClick={() => onFilterByRisk('red')}
+          className="cc-card-interactive"
           style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 16,
+            border: 0,
+            padding: '20px 22px',
+            textAlign: 'left',
+            cursor: 'pointer',
+            display: 'grid',
+            gap: 12,
           }}
         >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 13, fontWeight: 500, color: INK.muted }}>Critical Clients</span>
+            <span
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                background: '#E5484D',
+              }}
+            />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
+            <span style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-0.03em', color: INK.primary, lineHeight: 1.1 }}>
+              {data.red_count}
+            </span>
+            <span style={{ fontSize: 12.5, fontWeight: 500, color: '#B45309' }}>
+              +{data.yellow_count} Watch
+            </span>
+          </div>
+          <div style={{ fontSize: 12.5, color: INK.subtle }}>
+            {data.total_unacked_alerts} แจ้งเตือนที่ยังไม่ได้รับทราบ
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onGoComplaints('complaints', awaitingReplies > 0)}
+          className="cc-card-interactive"
+          style={{
+            border: 0,
+            padding: '20px 22px',
+            textAlign: 'left',
+            cursor: 'pointer',
+            display: 'grid',
+            gap: 12,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 13, fontWeight: 500, color: INK.muted }}>
+              Unanswered Complaints
+            </span>
+            <span
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                background: awaitingReplies > 0 ? '#E5484D' : '#10B981',
+              }}
+            />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
+            <span
+              style={{
+                fontSize: 32,
+                fontWeight: 700,
+                letterSpacing: '-0.03em',
+                color: awaitingReplies > 0 ? '#C42B30' : INK.primary,
+                lineHeight: 1.1,
+              }}
+            >
+              {awaitingReplies}
+            </span>
+            <span style={{ fontSize: 12.5, fontWeight: 500, color: '#047857' }}>
+              ตอบแล้ว {complaints?.replied_count ?? 0}
+            </span>
+          </div>
+          <div style={{ fontSize: 12.5, color: INK.subtle }}>
+            จาก Slack #team-updates ({complaints?.days ?? 30} วันล่าสุด)
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={onFilterFirst90}
+          className="cc-card-interactive"
+          style={{
+            border: 0,
+            padding: '20px 22px',
+            textAlign: 'left',
+            cursor: 'pointer',
+            display: 'grid',
+            gap: 12,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 13, fontWeight: 500, color: INK.muted }}>
+              First-90-Day at Risk
+            </span>
+            <span
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                background: '#F59E0B',
+              }}
+            />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
+            <span style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-0.03em', color: INK.primary, lineHeight: 1.1 }}>
+              {data.first_90_at_risk}
+              <span style={{ fontSize: 16, fontWeight: 500, color: INK.subtle }}>
+                {' '}
+                / {data.first_90_total}
+              </span>
+            </span>
+            <span style={{ fontSize: 12.5, fontWeight: 500, color: INK.muted }}>
+              พลาดเป้าซ้ำ {data.repeat_miss_count} ราย
+            </span>
+          </div>
+          <div style={{ fontSize: 12.5, color: INK.subtle }}>ช่วงออนบอร์ดที่มีความเสี่ยงลูกค้าหลุดสูงสุด</div>
+        </button>
+
+        <div
+          className="cc-panel"
+          style={{
+            padding: '20px 22px',
+            display: 'grid',
+            gap: 12,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 13, fontWeight: 500, color: INK.muted }}>30D Managed Spend</span>
+            <Sparkline values={spendStats.spark} color={BRAND.primary} width={68} height={20} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
+            <span style={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.03em', color: INK.primary, lineHeight: 1.1 }}>
+              {fmtThb(spendStats.current, true)}
+            </span>
+            {spendStats.deltaPct != null && (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 3,
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  color: spendStats.deltaPct >= 0 ? '#047857' : '#C42B30',
+                }}
+              >
+                {spendStats.deltaPct >= 0 ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
+                {spendStats.deltaPct >= 0 ? '+' : ''}
+                {spendStats.deltaPct.toFixed(1)}%
+              </span>
+            )}
+          </div>
+          <div style={{ fontSize: 12.5, color: INK.subtle }}>
+            {spendStats.prev > 0 ? `30 วันก่อนหน้า ${fmtThb(spendStats.prev, true)}` : `ลูกค้า Paid Media ${data.paid_media_count} ราย`}
+          </div>
+        </div>
+      </div>
+
+      {/* Row 2: 2 Side-by-Side Executive Charts (ref-charts-style + ref-full-layout) */}
+      <div className="grid-2">
+        {/* Left Chart: Portfolio Health Floating-% Donut */}
+        <section className="cc-panel" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           <div
             style={{
               display: 'flex',
@@ -234,12 +502,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             }}
           >
             <div>
-              <h2 style={{ margin: 0, fontSize: 16.5, fontWeight: 700, letterSpacing: '-0.01em' }}>
-                สัดส่วนสุขภาพลูกค้า
+              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' }}>
+                Portfolio Health
               </h2>
-              <div style={{ fontSize: 12.5, color: INK.muted, marginTop: 2 }}>
-                Portfolio Health · คลิกแต่ละกลุ่มเพื่อดูรายชื่อ
-              </div>
+              <p style={{ margin: '2px 0 0', fontSize: 12.5, color: INK.muted }}>
+                คลิกแต่ละสถานะเพื่อกรองรายชื่อลูกค้า
+              </p>
             </div>
             <div className="cc-inline-tabs">
               <button
@@ -247,7 +515,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 data-active={portfolioScope === 'all'}
                 onClick={() => setPortfolioScope('all')}
               >
-                ทั้งหมด ({data.total_active})
+                All ({data.total_active})
               </button>
               <button
                 type="button"
@@ -263,17 +531,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             style={{
               flex: 1,
               display: 'grid',
-              gridTemplateColumns: 'minmax(220px, 1.05fr) minmax(200px, 0.95fr)',
-              gap: 20,
+              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+              gap: 16,
               alignItems: 'center',
             }}
           >
-            {/* Donut Chart with Floating White % Bubbles */}
-            <div style={{ width: '100%', height: 256, position: 'relative' }}>
+            <div style={{ width: '100%', height: 236, position: 'relative' }}>
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <defs>
-                    <filter id="cc-bubble-shadow" x="-40%" y="-40%" width="180%" height="180%">
+                    <filter id="cc-donut-bubble" x="-40%" y="-40%" width="180%" height="180%">
                       <feDropShadow dx="0" dy="3" stdDeviation="4" floodColor="#0F172A" floodOpacity="0.12" />
                     </filter>
                   </defs>
@@ -283,8 +550,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     nameKey="name"
                     cx="50%"
                     cy="50%"
-                    innerRadius={62}
-                    outerRadius={94}
+                    innerRadius={58}
+                    outerRadius={88}
                     startAngle={90}
                     endAngle={-270}
                     paddingAngle={1.5}
@@ -303,12 +570,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     ))}
                   </Pie>
                   <Tooltip
-                    formatter={(val: number, name: string) => [`${val} ราย`, name]}
+                    formatter={(val: number, name: string) => [`${val} clients`, name]}
                     contentStyle={{
                       background: '#FFFFFF',
                       border: 'none',
                       borderRadius: 12,
-                      boxShadow: '0 8px 24px rgba(15, 23, 42, 0.12)',
+                      boxShadow: '0 10px 28px rgba(15, 23, 42, 0.12)',
                       fontSize: 12.5,
                       padding: '8px 12px',
                     }}
@@ -327,38 +594,37 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 }}
               >
                 <span style={{ fontSize: 26, fontWeight: 700, letterSpacing: '-0.03em', color: INK.primary }}>
-                  <NumberFlow value={scopedCounts.total} />
+                  {scopedCounts.total}
                 </span>
-                <span style={{ fontSize: 11.5, color: INK.muted }}>ลูกค้าทั้งหมด</span>
+                <span style={{ fontSize: 11.5, color: INK.muted }}>Active Clients</span>
               </div>
             </div>
 
-            {/* Right-side Circular MiniRing Rows */}
-            <div style={{ display: 'grid', gap: 14 }}>
+            <div style={{ display: 'grid', gap: 12 }}>
               {(
                 [
                   {
                     key: 'red' as const,
-                    title: 'ต้องดูแลด่วน',
-                    sub: 'KPI ต่ำเป้า / เสี่ยงหลุด',
+                    title: 'Critical',
+                    sub: 'KPI ตก เสี่ยงหลุด หรือมีเคสร้องเรียนเร่งด่วน',
                     count: scopedCounts.red,
-                    color: '#EB6367',
-                  },
-                  {
-                    key: 'green' as const,
-                    title: 'ปกติ (On Track)',
-                    sub: 'ผลงานและแชทอยู่ในเกณฑ์ดี',
-                    count: scopedCounts.green,
-                    color: '#1677E5',
+                    color: '#E5484D',
                   },
                   {
                     key: 'yellow' as const,
-                    title: 'เฝ้าระวัง',
-                    sub: 'มีสัญญาณเตือนล่วงหน้า',
+                    title: 'Watch',
+                    sub: 'เริ่มมีสัญญาณเตือน ควรติดตามใกล้ชิด',
                     count: scopedCounts.yellow,
-                    color: '#F2994A',
+                    color: '#F59E0B',
                   },
-                ]
+                  {
+                    key: 'green' as const,
+                    title: 'On Track',
+                    sub: 'ผลงานตามเป้าและภาพรวมลูกค้าปกติ',
+                    count: scopedCounts.green,
+                    color: '#1D5BF5',
+                  },
+                ] as const
               ).map((item) => (
                 <button
                   key={item.key}
@@ -367,8 +633,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   style={{
                     border: 0,
                     background: 'transparent',
-                    padding: '6px 8px',
-                    margin: '-6px -8px',
+                    padding: '8px 10px',
+                    margin: '-4px -10px',
                     borderRadius: 12,
                     cursor: 'pointer',
                     display: 'flex',
@@ -385,460 +651,450 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     e.currentTarget.style.background = 'transparent';
                   }}
                 >
-                  <div>
-                    <div style={{ fontSize: 14.5, fontWeight: 650, color: INK.primary }}>
-                      {item.title}
-                    </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 14, fontWeight: 600, color: INK.primary }}>{item.title}</div>
                     <div style={{ fontSize: 12, color: INK.muted }}>{item.sub}</div>
                   </div>
-                  <MiniRing value={item.count} max={Math.max(1, scopedCounts.total)} color={item.color} size={46} />
+                  <MiniRing value={item.count} max={Math.max(1, scopedCounts.total)} color={item.color} size={44} />
                 </button>
               ))}
             </div>
           </div>
         </section>
 
-        {/* Right Column: Two Stacked Reference Cards */}
-        <div style={{ display: 'grid', gap: 20, gridTemplateRows: '1fr 1fr' }}>
-          {/* Card 2 (Top Right): 30D Ad Spend Comparison (Sick Leave motif) */}
-          <section
-            className="cc-hero-card"
+        {/* Right Chart: PM Portfolio Workload */}
+        <section className="cc-panel" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div
             style={{
               display: 'flex',
-              flexDirection: 'column',
               justifyContent: 'space-between',
-              gap: 16,
+              alignItems: 'center',
+              gap: 12,
+              flexWrap: 'wrap',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
-              <h2 style={{ margin: 0, fontSize: 16.5, fontWeight: 700, letterSpacing: '-0.01em' }}>
-                งบโฆษณารวม 30 วัน
+            <div>
+              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' }}>
+                Risk Distribution by PM
               </h2>
-              <span style={{ fontSize: 12.5, color: INK.muted }}>30D Managed Spend</span>
+              <p style={{ margin: '2px 0 0', fontSize: 12.5, color: INK.muted }}>
+                เรียงตามจำนวนลูกค้าวิกฤต · คลิกชื่อ PM เพื่อดูลูกค้าที่ดูแล
+              </p>
             </div>
-
-            <div style={{ display: 'grid', gap: 14 }}>
-              {spendComparison.hasPrev && (
-                <div style={{ display: 'grid', gap: 6 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                    <span style={{ fontSize: 12.5, color: INK.muted }}>30 วันก่อนหน้า</span>
-                    <span style={{ fontSize: 15, fontWeight: 650, color: INK.secondary }}>
-                      {fmtThb(spendComparison.prev, true)}
-                    </span>
-                  </div>
-                  <div style={{ height: 7, borderRadius: 999, background: SURFACE.trackBg }}>
-                    <div
-                      style={{
-                        height: '100%',
-                        width: `${spendComparison.prevPct}%`,
-                        borderRadius: 999,
-                        background: '#EB6367',
-                        opacity: 0.72,
-                        transition: 'width 400ms cubic-bezier(0.22, 1, 0.36, 1)',
-                      }}
-                    />
-                  </div>
-                </div>
-              )}
-
-              <div style={{ display: 'grid', gap: 6 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                  <span style={{ fontSize: 12.5, color: INK.muted }}>30 วันล่าสุด</span>
-                  <span style={{ fontSize: 18, fontWeight: 700, color: INK.primary }}>
-                    {fmtThb(spendComparison.current, true)}
-                  </span>
-                </div>
-                <div style={{ height: 7, borderRadius: 999, background: SURFACE.trackBg }}>
-                  <div
-                    style={{
-                      height: '100%',
-                      width: `${spendComparison.currentPct}%`,
-                      borderRadius: 999,
-                      background: BRAND.primary,
-                      transition: 'width 400ms cubic-bezier(0.22, 1, 0.36, 1)',
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div
+            <button
+              type="button"
+              onClick={onGoTeam}
               style={{
-                paddingTop: 12,
-                borderTop: `1px solid ${SURFACE.divider}`,
-                display: 'flex',
+                border: 0,
+                background: 'none',
+                color: BRAND.primary,
+                cursor: 'pointer',
+                fontSize: 13,
+                fontWeight: 600,
+                display: 'inline-flex',
                 alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 10,
-                fontSize: 12.5,
+                gap: 4,
+                padding: 0,
               }}
             >
-              {spendComparison.deltaPct != null ? (
-                <span
+              All {data.pm_scorecard.length} PMs
+              <ArrowRight size={14} strokeWidth={2} />
+            </button>
+          </div>
+
+          <div style={{ display: 'grid', gap: 8 }}>
+            {data.pm_scorecard.slice(0, 6).map((pm) => {
+              const total = Math.max(1, pm.total_clients);
+              const rW = (pm.red_count / total) * 100;
+              const yW = (pm.yellow_count / total) * 100;
+              const gW = (pm.green_count / total) * 100;
+              return (
+                <button
+                  key={pm.pm}
+                  type="button"
+                  onClick={() => onFilterByPm(pm.pm)}
                   style={{
-                    display: 'inline-flex',
+                    border: 0,
+                    background: 'transparent',
+                    padding: '8px 10px',
+                    margin: '0 -10px',
+                    borderRadius: 10,
+                    cursor: 'pointer',
+                    display: 'grid',
+                    gridTemplateColumns: 'minmax(110px, 0.9fr) minmax(110px, 1.2fr) 92px 76px',
+                    gap: 12,
                     alignItems: 'center',
-                    gap: 6,
-                    fontWeight: 600,
-                    color: spendComparison.deltaPct >= 0 ? '#1D7A4E' : '#C83A40',
+                    textAlign: 'left',
+                    transition: 'background-color 140ms ease-out',
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.background = SURFACE.hoverBg;
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.background = 'transparent';
                   }}
                 >
-                  {spendComparison.deltaPct >= 0 ? (
-                    <TrendingUp size={15} strokeWidth={2} />
-                  ) : (
-                    <TrendingDown size={15} strokeWidth={2} />
-                  )}
-                  {spendComparison.deltaPct >= 0 ? '+' : ''}
-                  {spendComparison.deltaPct.toFixed(1)}% เทียบ 30 วันก่อนหน้า
-                </span>
-              ) : (
-                <span style={{ color: INK.muted }}>ยอดรวมจากลูกค้า Paid Media {data.paid_media_count} ราย</span>
-              )}
-              <span style={{ color: INK.subtle }}>{fmtThb(spendComparison.current)}</span>
-            </div>
-          </section>
-
-          {/* Card 3 (Bottom Right): First-90-Day & Unacked Action Card (End-Contract Soon motif) */}
-          <section
-            className="cc-hero-card"
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              gap: 16,
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
-              <div>
-                <h2 style={{ margin: 0, fontSize: 16.5, fontWeight: 700, letterSpacing: '-0.01em' }}>
-                  ลูกค้าใหม่ ≤90 วันที่มีความเสี่ยง
-                </h2>
-                <div style={{ fontSize: 12.5, color: INK.muted, marginTop: 2 }}>
-                  ช่วง 3 เดือนแรกเป็นช่วงที่ลูกค้ามีโอกาสหลุดสูงสุด (จากทั้งหมด {data.first_90_total} ราย)
-                </div>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 14 }}>
-              <span
-                style={{
-                  fontSize: 40,
-                  fontWeight: 700,
-                  letterSpacing: '-0.04em',
-                  lineHeight: 1,
-                  color: INK.primary,
-                }}
-              >
-                <NumberFlow value={data.first_90_at_risk} />
-              </span>
-              <span style={{ fontSize: 13.5, color: INK.muted }}>
-                ราย · พลาด KPI 2+ เดือนอีก{' '}
-                <strong style={{ color: INK.primary, fontWeight: 650 }}>{data.repeat_miss_count}</strong> ราย
-              </span>
-            </div>
-
-            <div
-              style={{
-                paddingTop: 14,
-                borderTop: `1px solid ${SURFACE.divider}`,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 12,
-                flexWrap: 'wrap',
-              }}
-            >
-              <span style={{ fontSize: 13, fontWeight: 500, color: '#C83A40' }}>
-                รอตรวจสอบ {data.total_unacked_alerts} เคส
-              </span>
-              <button
-                type="button"
-                className="cc-btn cc-btn-primary"
-                onClick={() => onGoCases('alerts', 'churn')}
-              >
-                ดูเคสเร่งด่วน
-              </button>
-            </div>
-          </section>
-        </div>
-      </div>
-
-      {/* Card 4: Priority Watchlist (Zero internal codes, crisp scannable rows) */}
-      <section className="cc-card">
-        <header
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            padding: '22px 26px 16px',
-            gap: 12,
-            flexWrap: 'wrap',
-          }}
-        >
-          <div>
-            <h2 style={{ margin: 0, fontSize: 16.5, fontWeight: 700, letterSpacing: '-0.01em' }}>
-              ลูกค้าที่ต้องดูแลด่วนวันนี้
-            </h2>
-            <p style={{ margin: '2px 0 0', fontSize: 12.5, color: INK.muted }}>
-              เรียงตามความเสี่ยงและงบโฆษณา · คลิกเพื่อดูกราฟ KPI แคมเปญ และคอมเมนต์จากทีม
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onFilterByRisk('red')}
-            style={{
-              border: 0,
-              background: 'none',
-              color: BRAND.primary,
-              cursor: 'pointer',
-              fontSize: 13,
-              fontWeight: 600,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              padding: 0,
-            }}
-          >
-            ดูทั้งหมด ({data.red_count})
-            <ArrowRight size={14} strokeWidth={2} />
-          </button>
-        </header>
-
-        <div>
-          {data.top_risks.slice(0, 8).map((c) => {
-            const st = STATUS_STYLE[c.risk_level];
-            const worstRule = c.worst_alert_code ? getAlertRule(c.worst_alert_code) : null;
-            const reasonText = worstRule
-              ? worstRule.titleTh
-              : c.risk_reasons[0] || c.primary_kpi_metric || 'ควรตรวจสอบเพิ่มเติม';
-
-            return (
-              <button
-                key={c.client}
-                type="button"
-                onClick={() => onOpenClient(c.client)}
-                className="cc-row-btn"
-                style={{
-                  padding: '15px 26px',
-                  borderTop: `1px solid ${SURFACE.divider}`,
-                  borderBottom: 0,
-                  display: 'grid',
-                  gridTemplateColumns: 'minmax(0, 1.5fr) minmax(0, 1.4fr) auto 20px',
-                  gap: 18,
-                  alignItems: 'center',
-                }}
-              >
-                {/* Client + PM */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-                  <span
-                    style={{
-                      width: 8,
-                      height: 8,
-                      borderRadius: '50%',
-                      background: st.dot,
-                      flexShrink: 0,
-                    }}
-                  />
-                  <div style={{ minWidth: 0 }}>
-                    <div
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+                    <AvatarBadge name={pm.pm} size={26} />
+                    <span
                       style={{
-                        fontWeight: 650,
-                        fontSize: 14.5,
+                        fontSize: 13.5,
+                        fontWeight: 600,
                         color: INK.primary,
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      {c.client}
-                    </div>
-                    <div style={{ fontSize: 12, color: INK.muted }}>
-                      PM {c.pm || 'ยังไม่ระบุ'}
-                      {c.first_90_days ? ' · ลูกค้าใหม่ ≤90 วัน' : ''}
-                    </div>
-                  </div>
-                </div>
+                      {pm.pm}
+                    </span>
+                  </span>
 
-                {/* Human Thai Primary Reason */}
-                <div style={{ minWidth: 0 }}>
                   <div
                     style={{
-                      fontSize: 13.5,
-                      fontWeight: 500,
-                      color: INK.secondary,
+                      height: 7,
+                      borderRadius: 999,
+                      background: SURFACE.trackBg,
+                      display: 'flex',
                       overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
+                      gap: 2,
                     }}
                   >
-                    {reasonText}
+                    {rW > 0 && <div style={{ width: `${rW}%`, background: '#E5484D', borderRadius: 999 }} />}
+                    {yW > 0 && <div style={{ width: `${yW}%`, background: '#F59E0B', borderRadius: 999 }} />}
+                    {gW > 0 && <div style={{ width: `${gW}%`, background: '#1D5BF5', borderRadius: 999 }} />}
                   </div>
-                  {c.risk_reasons[0] && (
-                    <div
-                      style={{
-                        fontSize: 12,
-                        color: INK.subtle,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {c.risk_reasons[0]}
-                    </div>
-                  )}
-                </div>
 
-                {/* Primary KPI 30D vs Target */}
-                <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                  <div style={{ fontSize: 15, fontWeight: 700, color: INK.primary }}>
-                    {c.primary_perf_30d != null
-                      ? fmtKpiValue(c.primary_perf_30d, c.primary_metric_type, c.primary_kpi_metric)
-                      : fmtThb(c.spend_30d_thb, true)}
-                  </div>
-                  <div style={{ fontSize: 12, color: INK.muted }}>
-                    {c.primary_target_30d != null
-                      ? `เป้า ${fmtKpiValue(c.primary_target_30d, c.primary_metric_type, c.primary_kpi_metric)}`
-                      : c.primary_kpi_metric || 'งบ 30 วัน'}
-                  </div>
-                </div>
+                  <span style={{ fontSize: 12.5, textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <strong style={{ color: pm.red_count > 0 ? '#C42B30' : INK.faint }}>{pm.red_count}</strong>
+                    <span style={{ color: INK.faint, margin: '0 4px' }}>/</span>
+                    <span style={{ color: pm.yellow_count > 0 ? '#B45309' : INK.faint, fontWeight: 500 }}>
+                      {pm.yellow_count}
+                    </span>
+                    <span style={{ color: INK.faint, margin: '0 4px' }}>/</span>
+                    <span style={{ color: '#1D5BF5', fontWeight: 500 }}>{pm.green_count}</span>
+                  </span>
 
-                <ChevronRight size={16} strokeWidth={1.8} style={{ color: INK.subtle }} />
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Card 5: PM Portfolio Scorecard with Proportional Health Bars */}
-      <section className="cc-card" style={{ overflowX: 'auto' }}>
-        <header
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            padding: '22px 26px 16px',
-            gap: 12,
-            flexWrap: 'wrap',
-          }}
-        >
-          <div>
-            <h2 style={{ margin: 0, fontSize: 16.5, fontWeight: 700, letterSpacing: '-0.01em' }}>
-              ภาพรวมตามผู้ดูแล (PM Portfolio)
-            </h2>
-            <p style={{ margin: '2px 0 0', fontSize: 12.5, color: INK.muted }}>
-              คลิกชื่อ PM เพื่อกรองดูรายชื่อลูกค้าที่ดูแลทั้งหมด
-            </p>
+                  <span style={{ fontSize: 12.5, fontWeight: 600, color: INK.secondary, textAlign: 'right' }}>
+                    {fmtThb(pm.spend_30d_thb, true)}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 12, color: INK.muted }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#EB6367' }} />
-              ด่วน
-            </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#F2994A' }} />
-              เฝ้าระวัง
-            </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#1677E5' }} />
-              ปกติ
-            </span>
-          </div>
-        </header>
+        </section>
+      </div>
 
-        <div style={{ minWidth: 720 }}>
-          <div
+      {/* Row 3: 2 Side-by-Side Actionable Lists (Priority Accounts + Live Complaints) */}
+      <div className="grid-2">
+        {/* Left List: Priority Accounts Today */}
+        <section className="cc-card">
+          <header
             style={{
-              display: 'grid',
-              gridTemplateColumns: 'minmax(150px, 1.1fr) 76px minmax(180px, 1.5fr) 150px 115px 20px',
-              gap: 16,
-              padding: '10px 26px',
-              fontSize: 12,
-              fontWeight: 500,
-              color: INK.subtle,
-              borderTop: `1px solid ${SURFACE.divider}`,
-              borderBottom: `1px solid ${SURFACE.divider}`,
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '20px 24px 14px',
+              gap: 12,
             }}
           >
-            <span>ผู้ดูแล (PM)</span>
-            <span style={{ textAlign: 'right' }}>ลูกค้า</span>
-            <span>สัดส่วนสุขภาพ</span>
-            <span style={{ textAlign: 'right' }}>ด่วน / เฝ้าระวัง / ปกติ</span>
-            <span style={{ textAlign: 'right' }}>งบ 30 วัน</span>
-            <span />
-          </div>
+            <div>
+              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' }}>
+                Priority Accounts Today
+              </h2>
+              <p style={{ margin: '2px 0 0', fontSize: 12.5, color: INK.muted }}>
+                บัญชีที่มีความเสี่ยงและงบสูงที่ควรตรวจสอบก่อน
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onFilterByRisk('red')}
+              style={{
+                border: 0,
+                background: 'none',
+                color: BRAND.primary,
+                cursor: 'pointer',
+                fontSize: 13,
+                fontWeight: 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                padding: 0,
+              }}
+            >
+              View all ({data.red_count})
+              <ArrowRight size={14} strokeWidth={2} />
+            </button>
+          </header>
 
-          {data.pm_scorecard.map((row) => {
-            const total = Math.max(1, row.total_clients);
-            const redW = (row.red_count / total) * 100;
-            const yellowW = (row.yellow_count / total) * 100;
-            const greenW = (row.green_count / total) * 100;
+          <div>
+            {data.top_risks.slice(0, 7).map((c) => {
+              const st = STATUS_STYLE[c.risk_level];
+              const rule = c.worst_alert_code ? getAlertRule(c.worst_alert_code) : null;
+              const reason = rule ? rule.title : c.primary_kpi_metric || 'Needs executive review';
 
-            return (
-              <button
-                key={row.pm}
-                type="button"
-                onClick={() => onFilterByPm(row.pm)}
-                className="cc-row-btn"
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'minmax(150px, 1.1fr) 76px minmax(180px, 1.5fr) 150px 115px 20px',
-                  gap: 16,
-                  padding: '14px 26px',
-                  alignItems: 'center',
-                  fontSize: 13.5,
-                }}
-              >
-                <div>
-                  <div style={{ fontWeight: 650, color: INK.primary }}>{row.pm}</div>
-                  {row.first_90_count > 0 && (
-                    <div style={{ fontSize: 11.5, color: INK.subtle }}>
-                      ลูกค้าใหม่ ≤90 วัน {row.first_90_count} ราย
-                    </div>
-                  )}
-                </div>
-
-                <span style={{ textAlign: 'right', fontWeight: 600, color: INK.secondary }}>
-                  {row.total_clients}
-                </span>
-
-                {/* Sleek Proportional Health Bar */}
-                <div
+              return (
+                <button
+                  key={c.client}
+                  type="button"
+                  onClick={() => onOpenClient(c.client)}
+                  className="cc-row-btn"
                   style={{
-                    height: 7,
-                    borderRadius: 999,
-                    background: SURFACE.trackBg,
-                    display: 'flex',
-                    overflow: 'hidden',
-                    gap: 2,
+                    padding: '14px 24px',
+                    borderTop: `1px solid ${SURFACE.divider}`,
+                    borderBottom: 0,
+                    display: 'grid',
+                    gridTemplateColumns: 'minmax(0, 1.35fr) minmax(105px, 0.85fr) auto 18px',
+                    gap: 14,
+                    alignItems: 'center',
                   }}
                 >
-                  {redW > 0 && <div style={{ width: `${redW}%`, background: '#EB6367', borderRadius: 999 }} />}
-                  {yellowW > 0 && <div style={{ width: `${yellowW}%`, background: '#F2994A', borderRadius: 999 }} />}
-                  {greenW > 0 && <div style={{ width: `${greenW}%`, background: '#1677E5', borderRadius: 999 }} />}
-                </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
+                    <BrandMark name={c.client} hasLogo={c.has_logo} size={30} />
+                    <div style={{ minWidth: 0 }}>
+                      <div
+                        style={{
+                          fontWeight: 600,
+                          fontSize: 14,
+                          color: INK.primary,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          minWidth: 0,
+                        }}
+                      >
+                        <span
+                          style={{
+                            width: 6,
+                            height: 6,
+                            borderRadius: '50%',
+                            background: st.dot,
+                            flexShrink: 0,
+                          }}
+                        />
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {c.client}
+                        </span>
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 12,
+                          color: INK.muted,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {reason} · PM {c.pm || 'Unassigned'}
+                      </div>
+                    </div>
+                  </div>
 
-                <div style={{ textAlign: 'right', fontSize: 13, whiteSpace: 'nowrap' }}>
-                  <span style={{ fontWeight: row.red_count > 0 ? 700 : 400, color: row.red_count > 0 ? '#C83A40' : INK.faint }}>
-                    {row.red_count}
-                  </span>
-                  <span style={{ color: INK.faint, margin: '0 6px' }}>/</span>
-                  <span style={{ fontWeight: row.yellow_count > 0 ? 600 : 400, color: row.yellow_count > 0 ? '#B86214' : INK.faint }}>
-                    {row.yellow_count}
-                  </span>
-                  <span style={{ color: INK.faint, margin: '0 6px' }}>/</span>
-                  <span style={{ fontWeight: 500, color: '#1677E5' }}>{row.green_count}</span>
-                </div>
+                  <TargetProgressBar pacingPct={c.primary_pacing_pct} riskLevel={c.risk_level} compact />
 
-                <span style={{ textAlign: 'right', fontWeight: 650, color: INK.primary }}>
-                  {fmtThb(row.spend_30d_thb, true)}
-                </span>
+                  <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <div style={{ fontSize: 13.5, fontWeight: 600, color: INK.primary }}>
+                      {c.primary_perf_30d != null
+                        ? fmtKpiValue(c.primary_perf_30d, c.primary_metric_type, c.primary_kpi_metric)
+                        : fmtThb(c.spend_30d_thb, true)}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: INK.subtle }}>
+                      {c.primary_target_30d != null
+                        ? `Target ${fmtKpiValue(c.primary_target_30d, c.primary_metric_type, c.primary_kpi_metric)}`
+                        : '30D Spend'}
+                    </div>
+                  </div>
 
-                <ChevronRight size={15} strokeWidth={1.8} style={{ color: INK.subtle }} />
-              </button>
-            );
-          })}
-        </div>
-      </section>
+                  <ChevronRight size={15} strokeWidth={1.8} style={{ color: INK.subtle }} />
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Right List: Latest Client Complaints & Team Action Status */}
+        <section className="cc-card">
+          <header
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '20px 24px 14px',
+              gap: 12,
+            }}
+          >
+            <div>
+              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' }}>
+                Latest Client Complaints
+              </h2>
+              <p style={{ margin: '2px 0 0', fontSize: 12.5, color: INK.muted }}>
+                จาก Slack #team-updates · แสดงเคสที่รอทีมตอบก่อน
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onGoComplaints('complaints', false)}
+              style={{
+                border: 0,
+                background: 'none',
+                color: BRAND.primary,
+                cursor: 'pointer',
+                fontSize: 13,
+                fontWeight: 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                padding: 0,
+              }}
+            >
+              Open Inbox ({complaints?.total_complaints ?? 0})
+              <ArrowRight size={14} strokeWidth={2} />
+            </button>
+          </header>
+
+          {prioritizedComplaints.length === 0 ? (
+            <div
+              style={{
+                padding: '36px 24px',
+                borderTop: `1px solid ${SURFACE.divider}`,
+                color: INK.muted,
+                fontSize: 13.5,
+                textAlign: 'center',
+              }}
+            >
+              ไม่มีเคสร้องเรียนจากลูกค้าใน Slack #team-updates ช่วง 30 วันที่ผ่านมา
+            </div>
+          ) : (
+            <div>
+              {prioritizedComplaints.map((item) => {
+                const quote = cleanQuote(item.quote) || item.reason || '';
+                const isMeeting = item.source_type === 'meeting';
+                const latestReply = item.replies[item.replies.length - 1];
+                return (
+                  <button
+                    key={`${item.post_ts}-${item.client_raw}-${item.source_type}`}
+                    type="button"
+                    onClick={() =>
+                      item.client ? onOpenClient(item.client) : onGoComplaints('complaints', !item.team_replied)
+                    }
+                    className="cc-row-btn"
+                    style={{
+                      padding: '14px 24px',
+                      borderTop: `1px solid ${SURFACE.divider}`,
+                      borderBottom: 0,
+                      display: 'grid',
+                      gap: 6,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 10,
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                        <span
+                          style={{
+                            width: 7,
+                            height: 7,
+                            borderRadius: '50%',
+                            background: item.severity === 'red' ? '#E5484D' : '#F59E0B',
+                            flexShrink: 0,
+                          }}
+                        />
+                        <span
+                          style={{
+                            fontWeight: 600,
+                            fontSize: 14,
+                            color: INK.primary,
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {item.client || item.client_raw}
+                        </span>
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                            fontSize: 11.5,
+                            color: INK.subtle,
+                            flexShrink: 0,
+                          }}
+                        >
+                          {isMeeting ? <Video size={12} /> : <MessageSquare size={12} />}
+                          {isMeeting ? 'Meeting' : 'LINE'} · {fmtShortDate(item.post_date)}
+                        </span>
+                      </div>
+
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 5,
+                          padding: '2px 9px',
+                          borderRadius: 999,
+                          fontSize: 11.5,
+                          fontWeight: 600,
+                          flexShrink: 0,
+                          color: item.team_replied ? '#047857' : '#C42B30',
+                          background: item.team_replied ? '#ECFDF5' : '#FEF2F2',
+                        }}
+                      >
+                        {item.team_replied ? (
+                          <>
+                            <CheckCircle2 size={12} strokeWidth={2.2} />
+                            Replied ({item.replies.length})
+                          </>
+                        ) : (
+                          <>
+                            <Clock size={12} strokeWidth={2.2} />
+                            Awaiting Reply
+                          </>
+                        )}
+                      </span>
+                    </div>
+
+                    {quote && (
+                      <div
+                        style={{
+                          fontSize: 13,
+                          color: INK.secondary,
+                          overflow: 'hidden',
+                          display: '-webkit-box',
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: 'vertical',
+                          lineHeight: 1.5,
+                        }}
+                      >
+                        {quote}
+                      </div>
+                    )}
+
+                    {latestReply && (
+                      <div
+                        style={{
+                          fontSize: 12,
+                          color: '#047857',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        <strong>{latestReply.author_name}:</strong> {latestReply.text}
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 };

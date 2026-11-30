@@ -16,15 +16,15 @@ interface TriageModalProps {
 }
 
 const ACTION_TITLE: Record<TriageAction, string> = {
-  ack: 'รับทราบและบันทึกแผนแก้ไข',
-  snooze: 'พักการแจ้งเตือนชั่วคราว',
-  resolve: 'ปิดเคส (แก้ไขแล้ว)',
+  ack: 'Acknowledge Alert',
+  snooze: 'Snooze Alert',
+  resolve: 'Resolve Alert',
 };
 
 const ACTION_PLACEHOLDER: Record<TriageAction, string> = {
-  ack: 'เช่น คุยกับ PM แล้ว จะปิด Ad Set ที่ CPA สูง และส่งชิ้นงานใหม่วันศุกร์',
-  snooze: 'เช่น ลูกค้าหยุดแคมเปญช่วงวันหยุด นัดตรวจใหม่วันจันทร์หน้า',
-  resolve: 'เช่น แก้ Tracking และผลงานกลับมาเกินเป้าแล้ว',
+  ack: 'เช่น คุยกับ PM แล้ว กำลังพักชุดโฆษณาที่ CPA สูงและขึ้นชิ้นงานใหม่วันศุกร์นี้',
+  snooze: 'เช่น ลูกค้าพักแคมเปญช่วงวันหยุด นัดตรวจสอบอีกครั้งวันจันทร์หน้า',
+  resolve: 'เช่น แก้ไข Tracking เรียบร้อยแล้ว และ KPI เฉลี่ย 7 วันกลับมาสูงกว่าเป้า',
 };
 
 export const TriageModal: React.FC<TriageModalProps> = ({
@@ -56,8 +56,8 @@ export const TriageModal: React.FC<TriageModalProps> = ({
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 60,
-        background: 'rgba(17, 24, 39, 0.34)',
+        zIndex: 70,
+        background: 'rgba(15, 23, 42, 0.36)',
         backdropFilter: 'blur(3px)',
         display: 'flex',
         alignItems: 'center',
@@ -72,8 +72,8 @@ export const TriageModal: React.FC<TriageModalProps> = ({
           width: 'min(480px, 100%)',
           background: '#FFFFFF',
           borderRadius: 16,
-          boxShadow: '0 20px 50px rgba(15, 23, 42, 0.2)',
-          padding: '24px 26px',
+          boxShadow: 'var(--shadow-float)',
+          padding: 24,
           display: 'grid',
           gap: 16,
         }}
@@ -82,22 +82,24 @@ export const TriageModal: React.FC<TriageModalProps> = ({
           <div style={{ display: 'grid', gap: 6 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <AlertHumanBadge code={alert.code} severity={alert.severity} />
-              <strong style={{ fontSize: 16.5, fontWeight: 700 }}>{ACTION_TITLE[action]}</strong>
+              <strong style={{ fontSize: 16, fontWeight: 700, color: INK.primary }}>
+                {ACTION_TITLE[action]}
+              </strong>
             </div>
             <div style={{ fontSize: 13, color: INK.muted }}>
-              <strong style={{ color: INK.primary }}>{alert.client}</strong> · {rule.titleTh}
+              <strong style={{ color: INK.primary }}>{alert.client}</strong> · {rule.title}
             </div>
           </div>
           <button
             type="button"
             onClick={onCancel}
-            aria-label="ปิดหน้าต่าง"
+            aria-label="Close modal"
             style={{
-              width: 30,
-              height: 30,
+              width: 32,
+              height: 32,
               border: 0,
               borderRadius: 8,
-              background: SURFACE.subtleBg,
+              background: SURFACE.mutedBg,
               color: INK.muted,
               cursor: 'pointer',
               display: 'inline-flex',
@@ -116,7 +118,7 @@ export const TriageModal: React.FC<TriageModalProps> = ({
             background: SURFACE.subtleBg,
             fontSize: 13,
             color: INK.secondary,
-            lineHeight: 1.5,
+            lineHeight: 1.55,
           }}
         >
           {alert.summary}
@@ -124,7 +126,7 @@ export const TriageModal: React.FC<TriageModalProps> = ({
 
         {action === 'snooze' && (
           <div style={{ display: 'grid', gap: 6 }}>
-            <span style={{ fontSize: 12.5, fontWeight: 500, color: INK.muted }}>ระยะเวลาพักการแจ้งเตือน</span>
+            <span style={{ fontSize: 12.5, fontWeight: 500, color: INK.muted }}>Snooze duration</span>
             <div className="cc-seg" style={{ justifySelf: 'start' }}>
               {[3, 7, 14, 30].map((d) => (
                 <button
@@ -133,7 +135,7 @@ export const TriageModal: React.FC<TriageModalProps> = ({
                   data-active={snoozeDays === d}
                   onClick={() => setSnoozeDays(d)}
                 >
-                  {d} วัน
+                  {d} days
                 </button>
               ))}
             </div>
@@ -141,7 +143,7 @@ export const TriageModal: React.FC<TriageModalProps> = ({
         )}
 
         <label style={{ display: 'grid', gap: 6, fontSize: 12.5, fontWeight: 500, color: INK.muted }}>
-          บันทึกแผนดำเนินการ (ไม่บังคับ · บันทึกในชื่อ {actor})
+          Action note (optional · recorded as {actor})
           <textarea
             value={note}
             onChange={(e) => setNote(e.target.value)}
@@ -163,16 +165,16 @@ export const TriageModal: React.FC<TriageModalProps> = ({
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}>
           <button type="button" className="cc-btn" onClick={onCancel} disabled={saving}>
-            ยกเลิก
+            Cancel
           </button>
           <button type="submit" className="cc-btn cc-btn-primary" disabled={saving}>
             {saving
-              ? 'กำลังบันทึก…'
+              ? 'Saving…'
               : action === 'ack'
-                ? 'บันทึกรับทราบ'
+                ? 'Save Acknowledgement'
                 : action === 'snooze'
-                  ? `พัก ${snoozeDays} วัน`
-                  : 'ยืนยันปิดเคส'}
+                  ? `Snooze ${snoozeDays} Days`
+                  : 'Mark Resolved'}
           </button>
         </div>
       </form>
